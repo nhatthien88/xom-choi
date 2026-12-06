@@ -15,7 +15,8 @@ export interface State {
 const token = (() => {
   let t = localStorage.getItem("xc-token");
   if (!t) {
-    t = crypto.randomUUID();
+    // randomUUID is missing on plain http (playing over the local network).
+    t = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
     localStorage.setItem("xc-token", t);
   }
   return t;
@@ -27,6 +28,8 @@ const evSubs = new Set<(e: any) => void>();
 let ws: WebSocket | null = null;
 let wanted: { name: string; code: string | null } | null = null;
 let retry = 0;
+/** The server has put this connection in the room. */
+let joined = false;
 let errTimer = 0;
 
 function set(patch: Partial<State>) {
@@ -55,11 +58,12 @@ function open() {
   sock.onopen = () => {
     if (!wanted) return sock.close();
     retry = 0;
+    joined = false;
     set({ status: "open" });
     const { name, code } = wanted;
     sock.send(JSON.stringify(code ? { t: "join", name, token, code } : { t: "create", name, token }));
   };
-  sock.onmessage = (ev) => on(JSON.parse(ev.data) as S2C);
+  sock.onmessage = (ev) => ws === sock && on(JSON.parse(ev.data) as S2C);
   sock.onclose = () => {
     if (ws !== sock) return;
     ws = null;
@@ -72,6 +76,7 @@ function open() {
 function on(m: S2C) {
   switch (m.t) {
     case "room":
+      joined = true;
       if (wanted) wanted.code = m.room.code;
       sessionStorage.setItem("xc-room", m.room.code);
       setUrl(m.room.code);
@@ -87,8 +92,8 @@ function on(m: S2C) {
     case "left":
       return reset();
     case "err":
-      // Not in a room yet: the join itself failed, so stop trying.
-      if (!state.room) reset();
+      // The join itself failed (also after a reconnect, when the room is gone): stop trying.
+      if (!joined) reset();
       return showError(m.msg);
   }
 }

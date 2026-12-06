@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DrawView, Seg } from "../../../shared/protocol.ts";
 import { type GameProps, nameOf, Result, useSecondsLeft } from "../common.tsx";
-import { net } from "../net.ts";
+import { net, useNet } from "../net.ts";
 
 const W = 1000;
 const H = 750;
@@ -30,6 +30,7 @@ export function Draw({ view, room, me }: GameProps<DrawView>) {
   const [color, setColor] = useState(PALETTE[0]);
   const [size, setSize] = useState(SIZES[1]);
   const secs = useSecondsLeft();
+  const { status } = useNet();
   const drawing = view.phase === "draw" && view.drawer === me;
   const pen = useRef({ down: false, stroke: 0, pending: [] as number[], last: [0, 0] });
 
@@ -42,9 +43,13 @@ export function Draw({ view, room, me }: GameProps<DrawView>) {
         (e.segs as Seg[]).forEach((g) => paint(ctx, g));
       }
     });
-    net.act({ k: "sync" });
     return off;
   }, []);
+
+  // Ask for the whole drawing on entry and again after every reconnect.
+  useEffect(() => {
+    if (status === "open") net.act({ k: "sync" });
+  }, [status]);
 
   // Send what was drawn since the last tick as one piece.
   useEffect(() => {
