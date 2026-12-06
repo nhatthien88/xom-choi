@@ -19,7 +19,12 @@ const TYPES: Record<string, string> = {
 };
 
 const server = createServer((req, res) => {
-  const path = normalize(decodeURIComponent((req.url ?? "/").split("?")[0]));
+  let path = "/";
+  try {
+    path = normalize(decodeURIComponent((req.url ?? "/").split("?")[0]));
+  } catch {
+    // Bad escape in the address: serve the app.
+  }
   let file = join(DIST, path);
   if (!file.startsWith(DIST) || !existsSync(file) || statSync(file).isDirectory()) file = join(DIST, "index.html");
   if (!existsSync(file)) {
@@ -36,12 +41,15 @@ const server = createServer((req, res) => {
 const lobby = new Lobby();
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 32 * 1024 });
 
-wss.on("connection", (ws) => {
+wss.on("connection", (ws, req) => {
   let alive = true;
-  const session = lobby.connect({
-    send: (m) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m)),
-    close: () => ws.close(),
-  });
+  const session = lobby.connect(
+    {
+      send: (m) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m)),
+      close: () => ws.close(),
+    },
+    req.socket.remoteAddress ?? "",
+  );
   ws.on("message", (data) => {
     let m: C2S;
     try {
@@ -49,7 +57,12 @@ wss.on("connection", (ws) => {
     } catch {
       return;
     }
-    if (m && typeof m === "object" && typeof m.t === "string") session.message(m);
+    if (!m || typeof m !== "object" || typeof m.t !== "string") return;
+    try {
+      session.message(m);
+    } catch (e) {
+      console.error(e);
+    }
   });
   ws.on("pong", () => (alive = true));
   const ping = setInterval(() => {
