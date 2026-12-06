@@ -184,6 +184,7 @@ describe("nuôi thú chung rules", () => {
     expect(pickWant(S(10, 20, 60, 70), null, () => 0)).toEqual({ a: "feed", food: "ca" });
     expect(needsOf(S(80, 20, 60, 70), null)).toEqual(["bath", "play"]);
     expect(needsOf(S(80, 20, 60, 70), { a: "sleep" })).toEqual(["bath", "play", "sleep"]);
+    expect(needsOf(S(80, 20, 60, 70), { a: "sleep" }, "om")).toEqual(["bath", "sleep"]);
   });
 
   it("names five endings and none of them is a dead pet", () => {
@@ -464,6 +465,23 @@ describe("nuôi thú chung game", () => {
     expect(g.said.at(-1)).toBe("Bí Ngô: Bé hạnh phúc nhất xóm. Cả nhà cùng được +5 điểm.".replace("Bí Ngô", v.name));
     g.game.act("a", { k: "pick", a: "pet" });
     expect(g.view()).toEqual(v);
+  });
+
+  it("rests the pet overnight by ten points, even from exhaustion", () => {
+    const g = solo(["a", "b"]);
+    g.hatch();
+    let evening = 0;
+    g.until((v) => {
+      if (v.day === 1 && v.phase === "play") evening = v.stats.khoe;
+      return v.day === 2;
+    });
+    expect(g.view().stats.khoe).toBe(evening + 10);
+    g.until((v) => v.day === 5 && v.slot === 2 && v.phase === "play");
+    // Less than one turn's tiring is left.
+    expect(g.view().stats.khoe).toBeLessThan(12);
+    const tired = g.view().stats.khoe;
+    g.until((v) => v.day === 6);
+    expect(g.view().stats.khoe).toBe(tired + 10);
   });
 
   it("celebrates a birthday on the fourth morning", () => {

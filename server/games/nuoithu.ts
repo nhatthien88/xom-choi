@@ -153,8 +153,9 @@ export interface NuoiThuView {
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 const avg = (s: Stats) => (s.no + s.sach + s.vui + s.khoe) / 4;
 
-export function needsOf(s: Stats, want: Pick | null): Action[] {
-  return (["feed", "bath", "play", "sleep"] as const).filter((a) => want?.a === a || s[STAT_OF[a]] < NEED_BELOW);
+export function needsOf(s: Stats, want: Pick | null, event: EventId | null = null): Action[] {
+  // A sick pet cannot play, however bored it is.
+  return (["feed", "bath", "play", "sleep"] as const).filter((a) => !(a === "play" && event === "om") && (want?.a === a || s[STAT_OF[a]] < NEED_BELOW));
 }
 
 /** What the pet asks for: what the event calls for, otherwise mostly its lowest stat. */
@@ -337,8 +338,8 @@ export const createNuoiThu: Factory = (seats, host) => {
     event = null;
     const first = day === 1 && slot === 0;
     if (!first) {
-      for (const k of STATS) stats[k] = clamp(stats[k] - DECAY[k] * scale);
-      if (slot === 0) stats.khoe = clamp(stats.khoe + DECAY.khoe * scale + NIGHT_REST);
+      // A night's sleep rests the pet instead of tiring it.
+      for (const k of STATS) stats[k] = clamp(k === "khoe" && slot === 0 ? stats[k] + NIGHT_REST : stats[k] - DECAY[k] * scale);
       if (day === BIRTHDAY.day && slot === BIRTHDAY.slot) event = "sinhnhat";
       else if (host.rng() < EVENT_CHANCE) event = (["mua", "om", "nang"] as const)[Math.floor(host.rng() * 3) % 3];
     }
@@ -551,7 +552,7 @@ export const createNuoiThu: Factory = (seats, host) => {
         slot,
         stage,
         stats,
-        needs: needsOf(stats, phase === "choose" ? want : null),
+        needs: needsOf(stats, phase === "choose" ? want : null, phase === "choose" ? event : null),
         want: phase === "choose" || phase === "play" ? want : null,
         event,
         picked: Object.keys(picks),
