@@ -79,7 +79,8 @@ export function NoiTu({ view, room, me }: GameProps<NoiTuView>) {
           {view.miss && <p className="noitu-miss" role="status">{view.miss.why}</p>}
           {!view.miss && view.lost && (
             <p className="noitu-lost">
-              {nameOf(room, view.lost.id)} hết giờ{view.lost.hint ? <>, có thể nối <b>{view.lost.hint}</b></> : null}. Từ mới!
+              {nameOf(room, view.lost.id)}{" "}
+              {view.lost.dead ? <>bị hạ bằng từ cụt <b>{view.lost.dead}</b></> : <>hết giờ{view.lost.hint ? <>, có thể nối <b>{view.lost.hint}</b></> : null}</>}. Từ mới!
             </p>
           )}
         </div>

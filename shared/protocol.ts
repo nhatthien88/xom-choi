@@ -16,7 +16,7 @@ export const GAMES: GameInfo[] = [
   { id: "typhu", name: "Cờ tỷ phú", min: 2, max: 6, desc: "Đổ xúc xắc đi quanh bàn, mua đất, xây nhà và thu tiền thuê. Ai phá sản thì bị loại." },
   { id: "masoi", name: "Ma sói", min: 5, max: 8, desc: "Ban đêm sói chọn người để cắn, ban ngày cả làng tranh luận và bỏ phiếu treo cổ kẻ tình nghi." },
   { id: "baucua", name: "Bầu cua", min: 2, max: 8, desc: "Đặt cược vào bầu, cua, tôm, cá, gà, nai rồi lắc ba xúc xắc. Trúng mặt nào ăn mặt đó." },
-  { id: "noitu", name: "Nối từ", min: 2, max: 8, desc: "Nối từ ghép tiếng Việt: tiếng đầu của bạn phải là tiếng cuối của người trước. Hết giờ thì bị loại." },
+  { id: "noitu", name: "Nối từ", min: 2, max: 8, desc: "Nối từ ghép tiếng Việt: tiếng đầu của bạn phải là tiếng cuối của người trước. Hết giờ thì mất mạng, ra từ cụt thì hạ được người kế tiếp." },
 ];
 
 export const MAX_ROOM = 8;

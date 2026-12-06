@@ -76,14 +76,16 @@ describe("nối từ words", () => {
     expect(judge("con cái", "bà con", new Set([syllables("con cái").join(" ")]))).toMatchObject({ ok: false, why: expect.stringMatching(/đã được dùng/) });
   });
 
-  it("only offers answers that are words, continue the chain and can be continued themselves", () => {
+  it("offers answers that are words and continue the chain, the ones that can be continued first", () => {
     const opts = answers("bà con");
     expect(opts.length).toBeGreaterThan(5);
     for (const w of opts) {
       expect(w.startsWith("con ")).toBe(true);
       expect(isWord(w)).toBe(true);
-      expect(answers(w).length).toBeGreaterThan(0);
     }
+    expect(answers(opts[0]).length).toBeGreaterThan(0);
+    const dead = opts.findIndex((w) => answers(w).length === 0);
+    if (dead >= 0) expect(opts.slice(dead).every((w) => answers(w).length < 2)).toBe(true);
   });
 });
 
@@ -154,6 +156,34 @@ describe("nối từ games", () => {
     expect(host.view.lost!.id).not.toBe(me.id);
     expect(host.view.word).not.toBe(good);
     expect(judge(good, first, new Set([syllables(good).join(" ")]))).toMatchObject({ ok: false });
+  });
+
+  it("lets a dead-end word knock the next player", () => {
+    const { bots, host, next, current } = table(3);
+    for (let i = 0; i < 300; i++) {
+      const dead = answers(host.view.word).find((w) => answers(w).length === 0);
+      if (!dead) {
+        current().say(next());
+        vi.advanceTimersByTime(1000);
+        continue;
+      }
+      expect(judge(dead, host.view.word, new Set())).toMatchObject({ ok: true, dead: true });
+      const me = current();
+      const order = host.view.order;
+      const victim = order[(order.indexOf(me.id) + 1) % 3];
+      const after = order[(order.indexOf(me.id) + 2) % 3];
+      me.say(dead);
+      expect(host.view.lost).toEqual({ id: victim, hint: null, dead });
+      expect(host.view.lives[victim]).toBe(2);
+      expect(host.view.lives[me.id]).toBe(3);
+      expect(host.view.linked[me.id]).toBeGreaterThan(0);
+      expect(host.view.turn).toBe(after);
+      expect(host.view.word).not.toBe(dead);
+      expect(host.view.chain.at(-1)!.by).toBeNull();
+      expect(bots[0].chat.some((t) => t.includes("từ cụt"))).toBe(true);
+      return;
+    }
+    throw new Error("no dead-end word within 300 turns");
   });
 
   it("refuses a word that was used earlier in the game", () => {

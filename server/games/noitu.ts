@@ -47,15 +47,14 @@ const STARTS = [...OPEN].filter((k) => follows(k).filter((x) => OPEN.has(x)).len
 
 export const isWord = (text: string) => DICT.has(syllables(text).join(" "));
 
-/** Unused words that may be played after `word` (dictionary spelling), best answers only. */
+/** Unused words that may be played after `word` (dictionary spelling), safest answers first. */
 export function answers(word: string, used: ReadonlySet<string> = new Set()): string[] {
   const k = syllables(word).join(" ");
-  return follows(k)
-    .filter((x) => OPEN.has(x) && !used.has(x))
-    .map((x) => DICT.get(x)!);
+  const free = follows(k).filter((x) => !used.has(x));
+  return [...free.filter((x) => OPEN.has(x)), ...free.filter((x) => !OPEN.has(x))].map((x) => DICT.get(x)!);
 }
 
-export type Verdict = { ok: true; key: string; word: string } | { ok: false; why: string };
+export type Verdict = { ok: true; key: string; word: string; dead: boolean } | { ok: false; why: string };
 
 /** Judge `text` as the word after `prev`. `used` holds the keys already played. */
 export function judge(text: string, prev: string, used: ReadonlySet<string>): Verdict {
@@ -67,9 +66,8 @@ export function judge(text: string, prev: string, used: ReadonlySet<string>): Ve
   const word = DICT.get(key);
   if (!word) return { ok: false, why: `"${text.trim().toLowerCase()}" không có trong từ điển.` };
   if (used.has(key)) return { ok: false, why: `"${word}" đã được dùng rồi.` };
-  if (!follows(key).some((x) => OPEN.has(x) && !used.has(x)))
-    return { ok: false, why: `Không còn từ nào nối tiếp được sau "${word}", hãy chọn từ khác.` };
-  return { ok: true, key, word };
+  // A word nothing can follow knocks the next player.
+  return { ok: true, key, word, dead: !follows(key).some((x) => !used.has(x)) };
 }
 
 /** What one player sees of a running Nối từ game. Nothing is hidden: every player gets the same view. */
@@ -89,8 +87,8 @@ export interface NoiTuView {
   linked: Record<string, number>;
   /** The latest refused try of the player whose turn it is. */
   miss: { text: string; why: string } | null;
-  /** The latest player who ran out of time, with a word that would have worked. */
-  lost: { id: string; hint: string | null } | null;
+  /** The latest player who lost a life: out of time (`hint` is a word that would have worked) or knocked by the dead-end word `dead`. */
+  lost: { id: string; hint: string | null; dead?: string } | null;
   left: number;
   total: number;
   result?: Ranked[];
@@ -139,14 +137,19 @@ export const createNoiTu: Factory = (seats, host) => {
   }
 
   function timeout(who: string) {
-    lives[who]--;
     const hint = answers(word, used)[0] ?? null;
-    lost = { id: who, hint };
+    lose(who, "hết giờ", { id: who, hint });
+  }
+
+  function lose(who: string, why: string, how: NonNullable<NoiTuView["lost"]>) {
+    lives[who]--;
+    lost = how;
+    const hint = how.hint;
     const tail = hint ? ` Có thể nối "${hint}".` : "";
-    if (lives[who] > 0) host.say(`${name(who)} hết giờ, còn ${lives[who]} mạng.${tail}`);
+    if (lives[who] > 0) host.say(`${name(who)} ${why}, còn ${lives[who]} mạng.${tail}`);
     else {
       out.push(who);
-      host.say(`${name(who)} hết giờ và bị loại.${tail}`);
+      host.say(`${name(who)} ${why} và bị loại.${tail}`);
     }
     const alive = order.filter((id) => lives[id] > 0);
     if (alive.length <= 1) {
@@ -200,6 +203,10 @@ export const createNoiTu: Factory = (seats, host) => {
       linked[pid]++;
       lost = null;
       pass();
+      if (v.dead) {
+        host.say(`${name(pid)} ra từ cụt "${v.word}": không còn từ nào nối tiếp được.`, "good");
+        lose(order[turn], "bị hạ bằng từ cụt", { id: order[turn], hint: null, dead: v.word });
+      }
       host.update();
       return "pass";
     },
