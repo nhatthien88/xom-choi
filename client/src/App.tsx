@@ -1,0 +1,221 @@
+import { useEffect, useRef, useState } from "react";
+import { GAMES, type GameId, type RoomInfo } from "../../shared/protocol.ts";
+import { Avatar, COLORS, GameIcon, type GameProps } from "./common.tsx";
+import { CaNgua } from "./games/CaNgua.tsx";
+import { Draw } from "./games/Draw.tsx";
+import { GianhDat } from "./games/GianhDat.tsx";
+import { TienLen } from "./games/TienLen.tsx";
+import { TyPhu } from "./games/TyPhu.tsx";
+import { MaSoi } from "./games/MaSoi.tsx";
+import { BauCua } from "./games/BauCua.tsx";
+import { NoiTu } from "./games/NoiTu.tsx";
+import { VeChung } from "./games/VeChung.tsx";
+import { NuoiThu } from "./games/NuoiThu.tsx";
+import { DuaThu } from "./games/DuaThu.tsx";
+import { net, useNet } from "./net.ts";
+
+const BOARDS: Record<GameId, React.ComponentType<GameProps<any>>> = { draw: Draw, tienlen: TienLen, cangua: CaNgua, gianhdat: GianhDat, typhu: TyPhu, masoi: MaSoi, baucua: BauCua, noitu: NoiTu, vechung: VeChung, nuoithu: NuoiThu, duathu: DuaThu };
+
+export function App() {
+  const s = useNet();
+  useEffect(() => {
+    const { code, rejoin } = net.urlRoom();
+    if (rejoin && net.savedName()) net.enter(net.savedName(), code);
+  }, []);
+  return (
+    <>
+      {s.room ? <RoomScreen /> : <Home busy={s.status !== "idle"} />}
+      {s.error && <div className="toast" role="alert">{s.error}</div>}
+    </>
+  );
+}
+
+function Home({ busy }: { busy: boolean }) {
+  const [name, setName] = useState(net.savedName());
+  const [code, setCode] = useState(net.urlRoom().code);
+  const invited = !!net.urlRoom().code;
+  const ok = name.trim().length > 0;
+  return (
+    <main className="home">
+      <header className="hero">
+        <div className="logo">Xóm<span>Chơi</span></div>
+        <h1>Rủ cả hội vào chơi</h1>
+        <p>Tạo phòng, gửi mã cho bạn bè, vừa chơi vừa chat. Không cần tài khoản.</p>
+      </header>
+
+      <section className="card enter">
+        <label>
+          Tên của bạn
+          <input value={name} maxLength={16} placeholder="Ví dụ: Tí" onChange={(e) => setName(e.target.value)} autoFocus />
+        </label>
+        {invited ? (
+          <button className="btn primary big" disabled={!ok || busy} onClick={() => net.enter(name.trim(), code)}>
+            Vào phòng {code}
+          </button>
+        ) : (
+          <>
+            <button className="btn primary big" disabled={!ok || busy} onClick={() => net.enter(name.trim(), null)}>
+              Tạo phòng mới
+            </button>
+            <div className="or">hoặc vào phòng của bạn bè</div>
+            <form
+              className="row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (ok && code.length === 4) net.enter(name.trim(), code);
+              }}
+            >
+              <input className="code" value={code} maxLength={4} placeholder="MÃ PHÒNG" onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
+              <button className="btn" disabled={!ok || code.length !== 4 || busy}>Vào</button>
+            </form>
+          </>
+        )}
+      </section>
+
+      <section className="games">
+        {GAMES.map((g) => (
+          <article key={g.id} className={`card game g-${g.id}`}>
+            <GameIcon id={g.id} />
+            <h3>{g.name}</h3>
+            <span className="count">{g.min}–{g.max} người</span>
+            <p>{g.desc}</p>
+          </article>
+        ))}
+      </section>
+    </main>
+  );
+}
+
+function RoomScreen() {
+  const s = useNet();
+  const room = s.room!;
+  const me = room.you;
+  const Board = s.game && s.view ? BOARDS[s.game] : null;
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    if (navigator.clipboard) await navigator.clipboard.writeText(location.href);
+    else {
+      // No Clipboard API on plain http (playing over the local network).
+      const t = document.createElement("textarea");
+      t.value = location.href;
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand("copy");
+      t.remove();
+      if (!ok) return window.prompt("Copy link mời:", location.href);
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  return (
+    <div className="room">
+      <header className="top">
+        <div className="logo small">Xóm<span>Chơi</span></div>
+        <button className="codechip" onClick={copy} title="Copy link mời">
+          Phòng <b>{room.code}</b> <em>{copied ? "Đã copy link" : "Copy link mời"}</em>
+        </button>
+        {room.host === me && room.playing && (
+          <button className="btn small" onClick={() => confirm("Dừng ván đang chơi?") && net.send({ t: "end" })}>Dừng ván</button>
+        )}
+        <button className="btn small ghost" onClick={() => net.leave()}>Rời phòng</button>
+      </header>
+      {s.status !== "open" && <div className="banner">Mất kết nối, đang nối lại…</div>}
+      <div className="layout">
+        <main className="stage">
+          {Board ? <Board view={s.view} room={room} me={me} /> : <LobbyPanel room={room} />}
+          {Board && !room.seats.includes(me) && <p className="muted center">Bạn đang xem. Ván sau bạn sẽ được chơi.</p>}
+        </main>
+        <aside className="side">
+          <Players room={room} />
+          <Chat />
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function LobbyPanel({ room }: { room: RoomInfo }) {
+  const isHost = room.host === room.you;
+  const info = GAMES.find((g) => g.id === room.game)!;
+  const n = room.players.filter((p) => p.online).length;
+  const fits = n >= info.min && n <= info.max;
+  return (
+    <div className="lobby">
+      <h2>{isHost ? "Chọn trò chơi" : "Chủ phòng đang chọn trò"}</h2>
+      <div className="picker">
+        {GAMES.map((g) => (
+          <button key={g.id} className={`card game g-${g.id} ${g.id === room.game ? "on" : ""}`} disabled={!isHost} onClick={() => net.send({ t: "pick", game: g.id })}>
+            <GameIcon id={g.id} />
+            <h3>{g.name}</h3>
+            <span className="count">{g.min}–{g.max} người</span>
+            <p>{g.desc}</p>
+          </button>
+        ))}
+      </div>
+      <div className="startrow">
+        {isHost ? (
+          <button className="btn primary big" disabled={!fits} onClick={() => net.send({ t: "start" })}>
+            Bắt đầu {info.name}
+          </button>
+        ) : (
+          <p className="muted">Chờ chủ phòng bắt đầu {info.name}.</p>
+        )}
+        {!fits && <p className="muted">{n < info.min ? `Cần ít nhất ${info.min} người. Gửi mã ${room.code} cho bạn bè nhé.` : `Trò này chỉ chơi tối đa ${info.max} người.`}</p>}
+      </div>
+    </div>
+  );
+}
+
+function Players({ room }: { room: RoomInfo }) {
+  return (
+    <ul className="players">
+      {room.players.map((p, i) => (
+        <li key={p.id} className={p.online ? "" : "off"}>
+          <Avatar p={p} color={COLORS[i % COLORS.length]} />
+          <span className="name">
+            {p.name}
+            {p.id === room.you && <i> (bạn)</i>}
+          </span>
+          {p.id === room.host && <span className="tag">Chủ phòng</span>}
+          {!p.online && <span className="tag gray">Vắng</span>}
+          <span className="score">{p.score}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Chat() {
+  const { chat, room } = useNet();
+  const [text, setText] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.scrollTo({ top: box.current.scrollHeight });
+  }, [chat]);
+  return (
+    <section className="chat">
+      <div className="msgs" ref={box}>
+        {chat.map((m) =>
+          m.kind === "user" ? (
+            <p key={m.id} className={m.from === room?.you ? "mine" : ""}>
+              <b>{m.name}</b> {m.text}
+            </p>
+          ) : (
+            <p key={m.id} className={m.kind}>{m.text}</p>
+          ),
+        )}
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!text.trim()) return;
+          net.send({ t: "chat", text });
+          setText("");
+        }}
+      >
+        <input value={text} maxLength={200} placeholder="Nhắn gì đó…" onChange={(e) => setText(e.target.value)} />
+        <button className="btn primary">Gửi</button>
+      </form>
+    </section>
+  );
+}

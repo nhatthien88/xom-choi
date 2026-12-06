@@ -1,0 +1,308 @@
+import { randomBytes } from "node:crypto";
+import { type C2S, type ChatMsg, GAMES, type GameId, MAX_ROOM, type RoomInfo, type S2C } from "../shared/protocol.ts";
+import { FACTORIES } from "./games/index.ts";
+import type { Game } from "./games/types.ts";
+
+export interface Conn {
+  send(m: S2C): void;
+  close(): void;
+}
+
+interface Player {
+  id: string;
+  token: string;
+  name: string;
+  score: number;
+  conn: Conn | null;
+  chatTimes: number[];
+}
+
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const EMPTY_ROOM_MS = 5 * 60_000;
+const HISTORY = 50;
+const MAX_ROOMS = 2000;
+const CREATES_PER_MIN = 10;
+const MISSES_PER_MIN = 10;
+
+const str = (s: unknown) => (typeof s === "string" ? s : "");
+const cleanName = (s: unknown) => str(s).replace(/\s+/g, " ").trim().slice(0, 16);
+
+export class Room {
+  players: Player[] = [];
+  hostId = "";
+  gameId: GameId = "draw";
+  game: Game | null = null;
+  seats: string[] = [];
+  playing = false;
+  private history: ChatMsg[] = [];
+  private chatSeq = 0;
+  private reaper: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    readonly code: string,
+    private onEmpty: () => void,
+    private rng: () => number = Math.random,
+  ) {}
+
+  private find(id: string) {
+    return this.players.find((p) => p.id === id);
+  }
+
+  join(token: string, name: string, conn: Conn): Player | string {
+    let p = this.players.find((x) => x.token === token);
+    if (!p && this.players.length >= MAX_ROOM) {
+      // Someone who went away and is not in the running round gives up the place.
+      const away = this.players.find((x) => !x.conn && !(this.playing && this.seats.includes(x.id)));
+      if (!away) return "Phòng đã đủ người.";
+      this.players = this.players.filter((x) => x !== away);
+    }
+    conn.send({ t: "history", msgs: this.history });
+    if (p) {
+      p.conn?.send({ t: "err", msg: "Bạn vừa vào phòng này ở một tab khác." });
+      p.conn?.send({ t: "left" });
+      p.conn?.close();
+      p.conn = conn;
+      if (name) p.name = name;
+    } else {
+      p = { id: randomBytes(6).toString("hex"), token, name, score: 0, conn, chatTimes: [] };
+      this.players.push(p);
+      if (!this.hostId) this.hostId = p.id;
+      this.say(`${p.name} vào phòng.`);
+    }
+    if (!this.find(this.hostId)?.conn) this.hostId = p.id;
+    if (this.reaper) clearTimeout(this.reaper);
+    this.reaper = null;
+    this.sendRoom();
+    if (this.game) conn.send({ t: "state", game: this.gameId, view: this.game.view(p.id) });
+    this.game?.presence?.();
+    return p;
+  }
+
+  /** The socket closed. The player stays listed as away and can come back with the same token. */
+  drop(p: Player, conn: Conn) {
+    if (p.conn !== conn) return;
+    p.conn = null;
+    if (this.seats.includes(p.id) && this.playing) {
+      this.say(`${p.name} mất kết nối.`);
+      this.game?.presence?.();
+    }
+    this.afterGone(p);
+  }
+
+  leave(p: Player) {
+    p.conn?.send({ t: "left" });
+    p.conn = null;
+    if (this.playing && this.seats.includes(p.id)) this.game?.presence?.();
+    else this.remove(p);
+    this.afterGone(p);
+  }
+
+  private remove(p: Player) {
+    this.players = this.players.filter((x) => x !== p);
+    this.say(`${p.name} rời phòng.`);
+  }
+
+  private afterGone(p: Player) {
+    const was = this.hostId;
+    if (this.hostId === p.id) this.hostId = this.players.find((x) => x.conn)?.id ?? this.hostId;
+    if (this.players.every((x) => !x.conn)) {
+      this.reaper ??= setTimeout(() => {
+        this.game?.dispose();
+        this.onEmpty();
+      }, EMPTY_ROOM_MS);
+    }
+    this.sendRoom();
+    // A game may show the host things nobody else gets.
+    if (this.hostId !== was) this.sendState();
+  }
+
+  handle(p: Player, m: C2S) {
+    try {
+      this.dispatch(p, m);
+    } catch (e) {
+      p.conn?.send({ t: "err", msg: e instanceof Error ? e.message : "Có lỗi xảy ra." });
+    }
+  }
+
+  private dispatch(p: Player, m: C2S) {
+    const isHost = p.id === this.hostId;
+    switch (m.t) {
+      case "chat":
+        return this.chat(p, m.text);
+      case "pick":
+        if (!isHost || this.game) return;
+        if (!GAMES.some((g) => g.id === m.game)) return;
+        this.gameId = m.game;
+        return this.sendRoom();
+      case "start":
+        if (!isHost) return;
+        return this.start();
+      case "end":
+        if (!isHost || !this.game) return;
+        if (this.playing) this.say("Chủ phòng đã dừng ván chơi.");
+        return this.toLobby();
+      case "leave":
+        return this.leave(p);
+      case "act":
+        if (!this.game || !this.playing) return;
+        return this.game.act(p.id, m.a);
+    }
+  }
+
+  private start() {
+    if (this.playing) return;
+    const info = GAMES.find((g) => g.id === this.gameId)!;
+    const ready = this.players.filter((x) => x.conn);
+    if (ready.length < info.min) throw new Error(`${info.name} cần ít nhất ${info.min} người.`);
+    if (ready.length > info.max) throw new Error(`${info.name} chỉ chơi tối đa ${info.max} người.`);
+    this.game?.dispose();
+    this.seats = ready.map((x) => x.id);
+    this.playing = true;
+    this.say(`Bắt đầu chơi ${info.name}!`);
+    this.game = FACTORIES[this.gameId](
+      ready.map((x) => ({ id: x.id, name: x.name })),
+      {
+        update: () => this.sendState(),
+        emit: (e, target) => {
+          for (const x of this.players) {
+            if (target?.only && x.id !== target.only) continue;
+            if (target?.except === x.id) continue;
+            x.conn?.send({ t: "ev", e });
+          }
+        },
+        say: (text, kind) => this.say(text, kind),
+        online: (id) => !!this.find(id)?.conn,
+        isHost: (id) => id === this.hostId,
+        finish: (result, opts) => {
+          for (const r of result) {
+            const x = this.find(r.id);
+            if (x) x.score += r.points;
+          }
+          this.playing = false;
+          const winner = this.find(result[0]?.id ?? "");
+          if (winner && !opts?.quiet) this.say(`${winner.name} thắng ván này!`, "good");
+          this.sendRoom();
+        },
+        rng: this.rng,
+      },
+    );
+    this.sendRoom();
+    this.sendState();
+  }
+
+  private toLobby() {
+    this.game?.dispose();
+    this.game = null;
+    this.playing = false;
+    this.seats = [];
+    this.sendRoom();
+  }
+
+  private chat(p: Player, raw: string) {
+    const text = String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+    if (!text) return;
+    const now = Date.now();
+    p.chatTimes = p.chatTimes.filter((t) => now - t < 4000);
+    if (p.chatTimes.length >= 6) throw new Error("Bạn nhắn nhanh quá, chậm lại chút nhé.");
+    p.chatTimes.push(now);
+    if (this.playing && this.game?.chat?.(p.id, text) === "block") return;
+    this.post({ id: ++this.chatSeq, from: p.id, name: p.name, text, kind: "user" });
+  }
+
+  say(text: string, kind: "sys" | "good" = "sys") {
+    this.post({ id: ++this.chatSeq, text, kind });
+  }
+
+  private post(msg: ChatMsg) {
+    this.history.push(msg);
+    if (this.history.length > HISTORY) this.history.shift();
+    for (const x of this.players) x.conn?.send({ t: "chat", msg });
+  }
+
+  private sendRoom() {
+    for (const x of this.players) {
+      if (!x.conn) continue;
+      const room: RoomInfo = {
+        code: this.code,
+        you: x.id,
+        host: this.hostId,
+        players: this.players.map((q) => ({ id: q.id, name: q.name, online: !!q.conn, score: q.score })),
+        game: this.gameId,
+        playing: this.playing,
+        seats: this.game ? this.seats : [],
+      };
+      x.conn.send({ t: "room", room });
+    }
+  }
+
+  private sendState() {
+    if (!this.game) return;
+    for (const x of this.players) x.conn?.send({ t: "state", game: this.gameId, view: this.game.view(x.id) });
+  }
+}
+
+export class Lobby {
+  rooms = new Map<string, Room>();
+  /** Recent room creations and wrong room codes per address. */
+  private attempts = new Map<string, number[]>();
+
+  create(): Room {
+    let code: string;
+    do {
+      const b = randomBytes(4);
+      code = [...b].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join("");
+    } while (this.rooms.has(code));
+    const room = new Room(code, () => this.rooms.delete(code));
+    this.rooms.set(code, room);
+    return room;
+  }
+
+  private limited(key: string, max: number) {
+    const now = Date.now();
+    const recent = (this.attempts.get(key) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length) this.attempts.set(key, recent);
+    else this.attempts.delete(key);
+    return recent.length >= max;
+  }
+
+  private count(key: string) {
+    if (this.attempts.size > 10_000) this.attempts.clear();
+    this.attempts.set(key, [...(this.attempts.get(key) ?? []), Date.now()]);
+  }
+
+  /** One connection: the first message picks the room, the rest go to it. */
+  connect(conn: Conn, from = "") {
+    let room: Room | null = null;
+    let player: Player | null = null;
+    return {
+      message: (m: C2S) => {
+        if (m.t === "create" || m.t === "join") {
+          if (room) return;
+          const name = cleanName(m.name);
+          const token = str(m.token);
+          if (!name) return conn.send({ t: "err", msg: "Hãy nhập tên của bạn." });
+          if (token.length < 8 || token.length > 64) return conn.send({ t: "err", msg: "Phiên không hợp lệ." });
+          if (this.limited(`${m.t}:${from}`, m.t === "create" ? CREATES_PER_MIN : MISSES_PER_MIN)) return conn.send({ t: "err", msg: "Bạn thử nhiều quá, chờ một phút rồi thử lại nhé." });
+          if (m.t === "create" && this.rooms.size >= MAX_ROOMS) return conn.send({ t: "err", msg: "Máy chủ đang đầy phòng, thử lại sau nhé." });
+          const target = m.t === "create" ? this.create() : this.rooms.get(str(m.code).toUpperCase().trim());
+          if (!target) {
+            this.count(`join:${from}`);
+            return conn.send({ t: "err", msg: "Không tìm thấy phòng này." });
+          }
+          if (m.t === "create") this.count(`create:${from}`);
+          const r = target.join(token, name, conn);
+          if (typeof r === "string") return conn.send({ t: "err", msg: r });
+          room = target;
+          player = r;
+          return;
+        }
+        if (!room || !player) return;
+        room.handle(player, m);
+        if (m.t === "leave") room = player = null;
+      },
+      close: () => {
+        if (room && player) room.drop(player, conn);
+      },
+    };
+  }
+}

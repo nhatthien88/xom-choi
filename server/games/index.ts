@@ -1,0 +1,27 @@
+import type { GameId } from "../../shared/protocol.ts";
+import { createCaNgua } from "./cangua.ts";
+import { createDraw } from "./draw.ts";
+import { createGianhDat } from "./gianhdat.ts";
+import { createTienLen } from "./tienlen.ts";
+import { createTyPhu } from "./typhu.ts";
+import { createMaSoi } from "./masoi.ts";
+import { createBauCua } from "./baucua.ts";
+import { createNoiTu } from "./noitu.ts";
+import { createVeChung } from "./vechung.ts";
+import { createNuoiThu } from "./nuoithu.ts";
+import { createDuaThu } from "./duathu.ts";
+import type { Factory } from "./types.ts";
+
+export const FACTORIES: Record<GameId, Factory> = {
+  draw: createDraw,
+  tienlen: createTienLen,
+  cangua: createCaNgua,
+  gianhdat: createGianhDat,
+  typhu: createTyPhu,
+  masoi: createMaSoi,
+  baucua: createBauCua,
+  noitu: createNoiTu,
+  vechung: createVeChung,
+  nuoithu: createNuoiThu,
+  duathu: createDuaThu,
+};
