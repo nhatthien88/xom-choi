@@ -202,7 +202,7 @@
 @keyframes vechung-float { 0% { opacity: 0; transform: translate(0, 10px) scale(.4); } 25% { opacity: 1; transform: translate(0, -10px) scale(1.1); } 100% { opacity: 0; transform: translate(var(--x), -110px) scale(.8); } }
 
 @media (min-width: 760px) {
-  .vechung-theater.is-rating { grid-template-columns: auto minmax(0, 340px); justify-content: center; gap: 24px; }
+  .vechung-theater.is-rating { grid-template-columns: minmax(0, 400px) minmax(0, 340px); justify-content: center; gap: 24px; }
   .vechung-rate { margin-top: 0; }
 }
 @media (max-width: 560px) {
