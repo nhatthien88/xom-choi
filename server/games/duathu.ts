@@ -296,11 +296,12 @@ export const createDuaThu: Factory = (seats, host) => {
     for (const id of order) {
       const r = runs[id];
       if (r.done) continue;
-      if (r.hold?.i === i) {
-        // Still holding when the beat closes: that is long enough.
-        const g = r.hold.g;
+      if (r.hold) {
+        // Still holding when the beat closes; a late press has to last into the next beat to be long enough.
+        const { i: at, t, g } = r.hold;
+        if (at === i && start + t + hopAt(at)!.ms - HOLD_SLACK_MS > Date.now()) continue;
         r.hold = null;
-        award(id, i, g, HOP);
+        award(id, at, g, HOP);
       } else if (!host.online(id) && r.last < i && i % 2 === 0) {
         // Someone who dropped keeps jogging so the lane is not empty.
         skipTo(r, i - 1);

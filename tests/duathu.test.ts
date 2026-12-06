@@ -344,6 +344,17 @@ describe("đua thú rules", () => {
     expect(v.racers.c).toMatchObject({ pos: 0, mark: [hop.i, FALL] });
     expect(v.racers.d.mark).toEqual([hop.i, HOP]);
     expect(v.racers.d.pos).toBeGreaterThan(0);
+
+    // A late press is not let off the rest of the hold when the beat closes.
+    const next = t.hops[1];
+    const due = t.beats[next.i] + GOOD_MS;
+    for (const id of ["a", "b"]) g.tap(id, next.i, GOOD_MS);
+    g.goto(t.beats[next.i] + CLOSE_MS + 1);
+    expect(g.view().racers.a.mark).toEqual([next.i, HOLDING]);
+    g.game.act("a", { k: "up", t: g.view().at });
+    expect(g.view().racers.a.mark).toEqual([next.i, due + next.ms - 50 > g.view().at ? FALL : HOP]);
+    g.goto(t.beats[next.i + 1] + CLOSE_MS + 1);
+    expect(g.view().racers.b.mark).toEqual([next.i, HOP]);
   });
 
   it("keeps a racer who dropped jogging, and shows the race as it is on coming back", () => {
