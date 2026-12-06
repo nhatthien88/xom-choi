@@ -153,7 +153,6 @@ export class Room {
     if (ready.length < info.min) throw new Error(`${info.name} cần ít nhất ${info.min} người.`);
     if (ready.length > info.max) throw new Error(`${info.name} chỉ chơi tối đa ${info.max} người.`);
     this.game?.dispose();
-    this.players = this.players.filter((x) => x.conn);
     this.seats = ready.map((x) => x.id);
     this.playing = true;
     this.say(`Bắt đầu chơi ${info.name}!`);

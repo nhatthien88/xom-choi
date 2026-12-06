@@ -6,6 +6,9 @@ import type { C2S } from "../shared/protocol.ts";
 import { Lobby } from "./rooms.ts";
 
 const PORT = Number(process.env.PORT ?? 3000);
+const HOST = process.env.HOST;
+/** Set when a reverse proxy on this machine is the only way in: its X-Forwarded-For names the visitor. */
+const TRUST_PROXY = process.env.TRUST_PROXY === "1";
 const DIST = resolve(import.meta.dirname, "../dist");
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -38,6 +41,7 @@ const server = createServer((req, res) => {
   createReadStream(file).pipe(res);
 });
 
+const MAX_BACKLOG = 4 * 1024 * 1024;
 const lobby = new Lobby();
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 32 * 1024 });
 
@@ -45,10 +49,15 @@ wss.on("connection", (ws, req) => {
   let alive = true;
   const session = lobby.connect(
     {
-      send: (m) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m)),
+      send: (m) => {
+        if (ws.readyState !== ws.OPEN) return;
+        // A client that stopped reading must not make the server hold its backlog.
+        if (ws.bufferedAmount > MAX_BACKLOG) return ws.terminate();
+        ws.send(JSON.stringify(m));
+      },
       close: () => ws.close(),
     },
-    req.socket.remoteAddress ?? "",
+    (TRUST_PROXY && String(req.headers["x-forwarded-for"] ?? "").split(",").pop()?.trim()) || (req.socket.remoteAddress ?? ""),
   );
   ws.on("message", (data) => {
     let m: C2S;
@@ -77,4 +86,4 @@ wss.on("connection", (ws, req) => {
   ws.on("error", () => ws.terminate());
 });
 
-server.listen(PORT, () => console.log(`Xóm Chơi đang chạy ở http://localhost:${PORT}`));
+server.listen(PORT, HOST, () => console.log(`Xóm Chơi đang chạy ở http://localhost:${PORT}`));

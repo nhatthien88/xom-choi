@@ -34,3 +34,79 @@ npm run build && npm start   # một cổng duy nhất, mặc định :3000 (đ�
 Thêm trò mới: viết một `Factory` trong `server/games/`, đăng ký ở `server/games/index.ts`, thêm vào `GAMES` trong `shared/protocol.ts` và một component trong `client/src/games/`.
 
 Danh sách từ của Nối từ lấy từ Wiktionary tiếng Việt (CC BY-SA 4.0), xem đầu file `server/games/noitu-words.ts`.
+
+## Deploy lên VPS
+
+Hướng dẫn cho VPS Ubuntu 22.04/24.04 (1 CPU, 1 GB RAM là đủ), có tên miền trỏ bản ghi A về IP của VPS. Thay `choi.example.com` bằng tên miền của bạn. Server là một tiến trình Node duy nhất, vừa phục vụ giao diện vừa giữ WebSocket ở `/ws`; Caddy đứng trước để lo HTTPS.
+
+1. Cài Node 22, git và Caddy:
+
+   ```bash
+   curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+   sudo apt install -y nodejs git caddy
+   ```
+
+2. Tạo người dùng riêng, tải code và build:
+
+   ```bash
+   sudo useradd -r -m -d /opt/xom-choi -s /usr/sbin/nologin xomchoi
+   sudo -u xomchoi git clone https://github.com/nhatthien88/xom-choi.git /opt/xom-choi/app
+   cd /opt/xom-choi/app
+   sudo -u xomchoi npm ci
+   sudo -u xomchoi npm run build
+   ```
+
+3. Tạo dịch vụ `/etc/systemd/system/xom-choi.service` để server tự chạy và tự bật lại:
+
+   ```ini
+   [Unit]
+   Description=Xom Choi
+   After=network.target
+
+   [Service]
+   User=xomchoi
+   WorkingDirectory=/opt/xom-choi/app
+   Environment=PORT=3000 HOST=127.0.0.1 TRUST_PROXY=1
+   ExecStart=/usr/bin/npm start
+   Restart=always
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now xom-choi
+   ```
+
+4. Ghi `/etc/caddy/Caddyfile` rồi nạp lại. Caddy tự xin chứng chỉ HTTPS và chuyển tiếp cả WebSocket:
+
+   ```
+   choi.example.com {
+       reverse_proxy 127.0.0.1:3000
+   }
+   ```
+
+   ```bash
+   sudo systemctl reload caddy
+   ```
+
+5. Mở tường lửa cho SSH và web:
+
+   ```bash
+   sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw enable
+   ```
+
+Cập nhật bản mới:
+
+```bash
+cd /opt/xom-choi/app && sudo -u xomchoi git pull && sudo -u xomchoi npm ci && sudo -u xomchoi npm run build && sudo systemctl restart xom-choi
+```
+
+Xem log: `journalctl -u xom-choi -f`.
+
+Lưu ý:
+- `HOST=127.0.0.1` để chỉ Caddy vào được cổng 3000. `TRUST_PROXY=1` để giới hạn tạo phòng/dò mã tính theo IP thật của khách; chỉ bật khi có proxy đứng trước, nếu không khách tự khai IP giả được.
+- Phòng chơi nằm trong bộ nhớ: khởi động lại dịch vụ là mất các phòng đang chơi, nên cập nhật lúc vắng người.
+- Chỉ chạy một tiến trình (không dùng chế độ cluster của PM2), vì các phòng không chia sẻ giữa các tiến trình.
+- Không có tên miền thì bỏ bước 4, đặt `HOST=0.0.0.0`, bỏ `TRUST_PROXY`, mở cổng 3000 và vào bằng `http://IP:3000`. Chạy được nhưng không có HTTPS.

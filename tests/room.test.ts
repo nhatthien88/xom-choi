@@ -251,6 +251,20 @@ describe("room edge cases", () => {
     expect(back.room.players.find((p) => p.id === away.id)!.score).toBe(before.score);
   });
 
+  it("keeps the score of a player who is still away when the next round starts", () => {
+    const { lobby, bots, host } = table(3, "gianhdat");
+    const away = bots[2];
+    away.session.close();
+    for (let i = 0; i < 400 && host.room.playing; i++) vi.advanceTimersByTime(30_000);
+    const before = host.room.players.find((p) => p.id === away.id)!.score;
+    host.send({ t: "pick", game: "tienlen" });
+    host.send({ t: "start" });
+    expect(host.room.playing).toBe(true);
+    const back = join(lobby, "P2", host.room.code, away.token);
+    expect(back.id).toBe(away.id);
+    expect(back.room.players.find((p) => p.id === away.id)!.score).toBe(before);
+  });
+
   it("gives the room to whoever comes into a room everyone left", () => {
     const lobby = new Lobby();
     const a = new Bot(lobby, "An");
