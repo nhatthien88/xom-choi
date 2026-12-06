@@ -287,6 +287,16 @@ describe("đua thú rules", () => {
     expect(g.view().racers.a.mark).toEqual([2, PERFECT]);
   });
 
+  it("does not let a quick connection date its late presses back onto the beat", () => {
+    const g = solo(["a", "b"]);
+    const t = g.begin();
+    g.tap("a", 0);
+    // Arrives 180ms late claiming to be on time, from someone whose presses took no time before.
+    g.goto(t.beats[1] + 180);
+    g.game.act("a", { k: "tap", t: t.beats[1] });
+    expect(g.view().racers.a.mark?.[1]).not.toBe(PERFECT);
+  });
+
   it("does not believe a press time the network could not explain, nor a flood of presses", () => {
     const g = solo(["a", "b"]);
     const t = g.begin();

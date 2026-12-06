@@ -453,7 +453,7 @@ function Race({ view, room, me }: GameProps<DuaThuView>) {
       {seated && my && (
         <div
           ref={pad}
-          className={`duathu-pad ${down ? "down" : ""} ${my.mark?.[1] === HOLDING ? "holding" : ""} ${my.fire > 0 ? "fire" : ""}`}
+          className={`duathu-pad ${view.phase === "board" ? "resting" : ""} ${down ? "down" : ""} ${my.mark?.[1] === HOLDING ? "holding" : ""} ${my.fire > 0 ? "fire" : ""}`}
           onPointerDown={(e) => {
             if ((e.target as HTMLElement).closest(".duathu-sound")) return;
             e.preventDefault();

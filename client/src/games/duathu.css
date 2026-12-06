@@ -210,6 +210,7 @@
   .duathu-btnwrap { width: 80px; height: 80px; margin: 28px 0 22px; }
   .duathu-pad { padding: 4px 0 2px; gap: 2px; }
   .duathu-pad { position: sticky; bottom: -10px; z-index: 7; }
+  .duathu-pad.resting { position: relative; bottom: auto; }
   .duathu-hint { font-size: 12px; }
   .duathu-scene.n6 + .duathu-pad .duathu-btnwrap, .duathu-scene.n8 + .duathu-pad .duathu-btnwrap { width: 66px; height: 66px; margin: 26px 0 20px; }
   .duathu-scene.n6 .duathu-board, .duathu-scene.n8 .duathu-board { padding: 6px 10px; gap: 2px; font-size: 13px; max-height: 99%; }

@@ -19,6 +19,8 @@ export const GOOD_MS = 150;
 export const REACH_MS = 300;
 /** How far back a press may claim to have happened before it reached the server. */
 export const MAX_LAG_MS = 200;
+/** How much one player's delay may wander above the least they have shown. */
+export const JITTER_MS = 80;
 /** A beat stops taking presses this long after it sounded. */
 export const CLOSE_MS = GOOD_MS + MAX_LAG_MS;
 export const HOLD_SLACK_MS = 50;
@@ -192,6 +194,8 @@ export const createDuaThu: Factory = (seats, host) => {
   const order = seats.map((s) => s.id);
   const animals: Record<string, number | null> = Object.fromEntries(order.map((id) => [id, null]));
   const scores: Record<string, number> = Object.fromEntries(order.map((id) => [id, 0]));
+  /** Least delay each player's presses have arrived with. */
+  const lag: Record<string, number> = {};
   /** Share of all three tracks covered, to break ties. */
   const ground: Record<string, number> = Object.fromEntries(order.map((id) => [id, 0]));
   let phase: DuaThuView["phase"] = "pick";
@@ -351,15 +355,18 @@ export const createDuaThu: Factory = (seats, host) => {
   }
 
   /** When the player says the press happened, kept within what the network could explain. */
-  function when(a: any): number {
+  function when(id: string, a: any): number {
     const now = Date.now() - start;
     const t = typeof a.t === "number" && Number.isFinite(a.t) ? a.t : now;
-    return Math.min(now, Math.max(now - MAX_LAG_MS, t));
+    const claimed = Math.min(MAX_LAG_MS, Math.max(0, now - t));
+    // A real connection is about as slow every time, so a press cannot be dated back much further than the quickest one was.
+    lag[id] = Math.min(lag[id] ?? claimed, claimed);
+    return now - Math.min(claimed, lag[id] + JITTER_MS);
   }
 
   function press(id: string, a: any) {
     const r = runs[id];
-    const t = when(a);
+    const t = when(id, a);
     const i = nearest(track!.beats, t);
     const off = t - track!.beats[i];
     if (Math.abs(off) > REACH_MS || i <= r.last || i <= closed) return;
@@ -382,7 +389,7 @@ export const createDuaThu: Factory = (seats, host) => {
     if (!r.hold) return;
     const { i, t, g } = r.hold;
     r.hold = null;
-    if (when(a) - t < hopAt(i)!.ms - HOLD_SLACK_MS) fail(r, i, FALL);
+    if (when(id, a) - t < hopAt(i)!.ms - HOLD_SLACK_MS) fail(r, i, FALL);
     else award(id, i, g, HOP, t);
   }
 

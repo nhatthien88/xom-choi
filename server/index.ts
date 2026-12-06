@@ -45,7 +45,20 @@ const MAX_BACKLOG = 4 * 1024 * 1024;
 const lobby = new Lobby();
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 32 * 1024 });
 
+/** Generous enough for a classroom behind one router, far too few to exhaust the server. */
+const MAX_PER_ADDR = 40;
+const open = new Map<string, number>();
+
 wss.on("connection", (ws, req) => {
+  const addr = (TRUST_PROXY && String(req.headers["x-forwarded-for"] ?? "").split(",").pop()?.trim()) || (req.socket.remoteAddress ?? "");
+  const n = (open.get(addr) ?? 0) + 1;
+  open.set(addr, n);
+  ws.on("close", () => {
+    const left = open.get(addr)! - 1;
+    if (left) open.set(addr, left);
+    else open.delete(addr);
+  });
+  if (n > MAX_PER_ADDR) return ws.close(1013);
   let alive = true;
   const session = lobby.connect(
     {
@@ -57,7 +70,7 @@ wss.on("connection", (ws, req) => {
       },
       close: () => ws.close(),
     },
-    (TRUST_PROXY && String(req.headers["x-forwarded-for"] ?? "").split(",").pop()?.trim()) || (req.socket.remoteAddress ?? ""),
+    addr,
   );
   ws.on("message", (data) => {
     let m: C2S;
