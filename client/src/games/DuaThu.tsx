@@ -245,6 +245,8 @@ function Race({ view, room, me }: GameProps<DuaThuView>) {
       const w = box.clientWidth;
       const ppu = w / 70;
       const anchor = w * 0.28;
+      // Half a runner, so one that is far behind or ahead waits whole at the edge of the picture.
+      const edge = (runners.current[v.order[0]]?.offsetWidth ?? 24) / 2 + 4;
       /** Things tied to a beat slide towards the racers at this speed. */
       const slide = w * 0.00062;
 
@@ -261,7 +263,7 @@ function Race({ view, room, me }: GameProps<DuaThuView>) {
       const hopI = hops.findIndex((h) => now < beats[h.i] + h.ms + 900);
       const hop = hops[hopI];
       for (const id of v.order) {
-        const x = Math.max(12, Math.min(w - 12, anchor + (L.disp[id] - cam) * ppu));
+        const x = Math.max(edge, Math.min(w - edge, anchor + (L.disp[id] - cam) * ppu));
         const el = runners.current[id];
         if (el) {
           el.style.transform = `translateX(${x.toFixed(1)}px)`;

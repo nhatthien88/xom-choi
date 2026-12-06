@@ -200,14 +200,14 @@
   .duathu { gap: 6px; }
   .duathu-pick { gap: 6px; }
   .duathu-card { border-radius: 14px; padding: 4px 2px; }
-  .duathu-scene { --lane: 72px; --sky: 48px; }
+  .duathu-scene { --lane: 64px; --sky: 44px; }
   .duathu-scene.n4 { --lane: 50px; --sky: 44px; } .duathu-scene.n6 { --lane: 36px; --sky: 30px; } .duathu-scene.n8 { --lane: 27px; --sky: 20px; }
   .duathu-scene.n6 .duathu-lanes, .duathu-scene.n8 .duathu-lanes { display: flex; flex-direction: column; }
   .duathu-scene.n6 .duathu-lane.me, .duathu-scene.n8 .duathu-lane.me { order: -1; border-top: 0; border-bottom: 2px dashed #8fd9b0; }
   .duathu-scene.n6 .duathu-layer.clouds, .duathu-scene.n8 .duathu-layer.clouds { display: none; }
   .duathu-scene.n6 .duathu-tag, .duathu-scene.n8 .duathu-tag { font-size: 10px; line-height: 15px; top: 1px; border-width: 1.5px; }
   .duathu-scene.n6 .duathu-tag b, .duathu-scene.n8 .duathu-tag b { width: 13px; height: 13px; font-size: 9px; }
-  .duathu-btnwrap { width: 80px; height: 80px; margin: 30px 0 26px; }
+  .duathu-btnwrap { width: 80px; height: 80px; margin: 28px 0 22px; }
   .duathu-pad { padding: 4px 0 2px; gap: 2px; }
   .duathu-pad { position: sticky; bottom: -10px; z-index: 7; }
   .duathu-hint { font-size: 12px; }
