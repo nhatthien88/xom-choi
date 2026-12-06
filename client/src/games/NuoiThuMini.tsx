@@ -7,6 +7,7 @@ import { FoodArt, INK, Ico, Pet, Place } from "./NuoiThuArt.tsx";
 
 const FOODS = ["ca", "carot", "banh"] as const;
 const FLOOR_Y = 236;
+const TOY_NAME = ["quả bóng", "vịt cao su", "cuộn len", "khối gỗ", "con diều", "gấu bông"];
 
 export function CatchGame({ mini, order, room, me, species, stage }: { mini: CatchView; order: string[]; room: RoomInfo; me: string; species: Species; stage: number }) {
   // The server clock, taken from the message that arrived with the least delay.
@@ -20,13 +21,17 @@ export function CatchGame({ mini, order, room, me, species, stage }: { mini: Cat
   const target = useRef(mini.bowls[me]?.to ?? 0.5);
   const playing = order.includes(me);
 
+  const later = useRef(0);
   const aim = (x: number) => {
     target.current = Math.max(0, Math.min(1, x));
-    const t = performance.now();
-    if (t - sent.current < 50) return;
-    sent.current = t;
+    clearTimeout(later.current);
+    const wait = 50 - (performance.now() - sent.current);
+    // The last position of a quick swipe is still sent, a moment later.
+    if (wait > 0) return void (later.current = window.setTimeout(() => aim(target.current), wait));
+    sent.current = performance.now();
     net.act({ k: "bowl", x: target.current });
   };
+  useEffect(() => () => clearTimeout(later.current), []);
   useEffect(() => {
     if (!playing) return;
     const key = (e: KeyboardEvent) => {
@@ -100,7 +105,7 @@ export function MemoryGame({ mini, order, me, canPlay }: { mini: MemoryView; ord
             className={`nuoithu-mcard ${face !== null ? "up" : ""} ${owner ? "done" : ""}`}
             style={owner ? { borderColor: COLORS[order.indexOf(owner) % COLORS.length] } : undefined}
             disabled={!mine || face !== null}
-            aria-label={face !== null ? `Thẻ ${i + 1} đã lật` : `Thẻ ${i + 1}`}
+            aria-label={face !== null ? `Thẻ ${i + 1}: ${TOY_NAME[face]}` : `Thẻ ${i + 1}, đang úp`}
             onClick={() => net.act({ k: "flip", i })}
           >
             <span className="nuoithu-mback" />
