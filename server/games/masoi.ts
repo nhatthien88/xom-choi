@@ -259,8 +259,7 @@ export const createMaSoi: Factory = (seats, host) => {
       host.update();
     },
     chat(pid) {
-      if (!role.has(pid)) return "pass";
-      if (!alive.has(pid)) throw new Error("Bạn đã bị loại nên không được nói cho tới hết ván.");
+      if (role.has(pid) && !alive.has(pid)) throw new Error("Bạn đã bị loại nên không được nói cho tới hết ván.");
       if (phase === "night") throw new Error("Đêm rồi, cả làng đang ngủ. Trời sáng mới được nói.");
       return "pass";
     },

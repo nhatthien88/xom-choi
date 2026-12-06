@@ -90,7 +90,17 @@ function RoomScreen() {
   const Board = s.game && s.view ? BOARDS[s.game] : null;
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    await navigator.clipboard?.writeText(location.href);
+    if (navigator.clipboard) await navigator.clipboard.writeText(location.href);
+    else {
+      // No Clipboard API on plain http (playing over the local network).
+      const t = document.createElement("textarea");
+      t.value = location.href;
+      document.body.append(t);
+      t.select();
+      const ok = document.execCommand("copy");
+      t.remove();
+      if (!ok) return window.prompt("Copy link mời:", location.href);
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
