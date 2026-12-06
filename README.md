@@ -43,7 +43,16 @@ Hướng dẫn cho VPS Ubuntu 22.04/24.04 (1 CPU, 1 GB RAM là đủ), có tên 
 
    ```bash
    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
-   sudo apt install -y nodejs git caddy
+   sudo apt install -y nodejs git
+   ```
+
+   Ubuntu 22.04 chưa có gói `caddy` trong kho mặc định, nên thêm kho chính thức của Caddy rồi mới cài (trên 24.04 làm vậy cũng được bản mới hơn):
+
+   ```bash
+   sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl
+   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+   curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+   sudo apt update && sudo apt install -y caddy
    ```
 
 2. Tạo người dùng riêng, tải code và build:
