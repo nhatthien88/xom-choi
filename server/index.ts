@@ -41,6 +41,7 @@ const server = createServer((req, res) => {
   createReadStream(file).pipe(res);
 });
 
+const MAX_BACKLOG = 4 * 1024 * 1024;
 const lobby = new Lobby();
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 32 * 1024 });
 
@@ -48,7 +49,12 @@ wss.on("connection", (ws, req) => {
   let alive = true;
   const session = lobby.connect(
     {
-      send: (m) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m)),
+      send: (m) => {
+        if (ws.readyState !== ws.OPEN) return;
+        // A client that stopped reading must not make the server hold its backlog.
+        if (ws.bufferedAmount > MAX_BACKLOG) return ws.terminate();
+        ws.send(JSON.stringify(m));
+      },
       close: () => ws.close(),
     },
     (TRUST_PROXY && String(req.headers["x-forwarded-for"] ?? "").split(",").pop()?.trim()) || (req.socket.remoteAddress ?? ""),
