@@ -51,7 +51,7 @@ export function TienLen({ view, room, me }: GameProps<TienLenView>) {
             <small>{view.pile.by === me ? "Bạn đánh" : `${nameOf(room, view.pile.by)} đánh`}</small>
           </>
         ) : (
-          <small>{myTurn ? "Bạn cầm cái, đánh gì cũng được." : "Vòng mới"}</small>
+          <small>{!myTurn ? "Vòng mới" : view.mustInclude !== null ? "Bạn đi trước, bộ đánh ra phải có lá nhỏ nhất." : "Bạn cầm cái, đánh gì cũng được."}</small>
         )}
       </div>
 
