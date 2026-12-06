@@ -97,9 +97,12 @@ export const createBauCua: Factory = (seats, host) => {
   function finish() {
     phase = "over";
     const by = [...order].sort((a, b) => xu[b] - xu[a]);
-    result = by.map((id, i) => ({ id, points: by.length - 1 - i, note: `${xu[id]} xu` }));
+    // Equal coins share a rank: a point for every player with fewer coins.
+    result = by.map((id) => ({ id, points: by.filter((o) => xu[o] < xu[id]).length, note: `${xu[id]} xu` }));
     clock.clear();
-    host.finish(result);
+    const top = by.filter((id) => xu[id] === xu[by[0]]).map(name);
+    host.say(top.length > 1 ? `${top.join(", ")} hòa nhau ở vị trí dẫn đầu!` : `${top[0]} thắng ván này!`, "good");
+    host.finish(result, { quiet: true });
   }
 
   startRound();

@@ -173,11 +173,12 @@ describe("bầu cua in a room", () => {
     const v = host.view;
     expect(host.room.playing).toBe(false);
     expect(v.phase).toBe("over");
-    expect(v.result!.map((r) => r.points)).toEqual([...Array(n).keys()].reverse());
     const xus = v.result!.map((r) => v.xu[r.id]);
+    // Equal xu share a rank.
+    expect(v.result!.map((r) => r.points)).toEqual(xus.map((x) => xus.filter((o) => o < x).length));
     expect(xus).toEqual([...xus].sort((a, b) => b - a));
     expect(v.result![0].note).toBe(`${xus[0]} xu`);
-    expect(host.room.players.reduce((s, p) => s + p.score, 0)).toBe((n * (n - 1)) / 2);
+    expect(host.room.players.reduce((s, p) => s + p.score, 0)).toBe(v.result!.reduce((s, r) => s + r.points, 0));
     host.act({ k: "bet", f: 0, n: 5 });
     expect(host.view).toEqual(v);
   });
