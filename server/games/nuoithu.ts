@@ -546,7 +546,7 @@ export const createNuoiThu: Factory = (seats, host) => {
         votes,
         species,
         name,
-        canRename: !result && day === 1 && order.includes(pid),
+        canRename: !result && day === 1 && order.includes(pid) && (host.isHost?.(pid) ?? true),
         day,
         days: DAYS,
         slot,
@@ -572,6 +572,7 @@ export const createNuoiThu: Factory = (seats, host) => {
     act(pid, a) {
       if (result || !order.includes(pid) || typeof a?.k !== "string" || flooding(pid)) return;
       if (a.k === "name") {
+        if (host.isHost && !host.isHost(pid)) throw new Error("Chỉ chủ phòng mới đặt tên cho bé.");
         if (day !== 1) throw new Error("Bé đã quen tên rồi, không đổi được nữa.");
         const clean = cleanPetName(a.name);
         if (!clean) return;

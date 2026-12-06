@@ -169,6 +169,7 @@ export class Room {
         },
         say: (text, kind) => this.say(text, kind),
         online: (id) => !!this.find(id)?.conn,
+        isHost: (id) => id === this.hostId,
         finish: (result, opts) => {
           for (const r of result) {
             const x = this.find(r.id);

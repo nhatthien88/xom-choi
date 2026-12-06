@@ -568,6 +568,27 @@ describe("nuôi thú chung in a room", () => {
     expect(host.view).toEqual(v);
   });
 
+  it("lets only the host name the pet, and whoever takes over as host", () => {
+    const { lobby, bots, host } = table(2);
+    const [, b] = bots;
+    expect(host.view.canRename).toBe(true);
+    expect(b.view.canRename).toBe(false);
+    b.act({ k: "name", name: "Của Mây" });
+    expect(b.errors.at(-1)).toBe("Chỉ chủ phòng mới đặt tên cho bé.");
+    host.act({ k: "name", name: "Mochi" });
+    expect(b.view.name).toBe("Mochi");
+
+    host.session.close();
+    expect(b.room.host).toBe(b.id);
+    b.act({ k: "name", name: "Bánh Bao" });
+    expect(b.view.name).toBe("Bánh Bao");
+    const back = new Bot(lobby, "P0", host.token);
+    back.send({ t: "join", name: "P0", token: host.token, code: b.room.code });
+    back.act({ k: "name", name: "Lại Mochi" });
+    expect(back.errors.at(-1)).toBe("Chỉ chủ phòng mới đặt tên cho bé.");
+    expect(back.view).toMatchObject({ name: "Bánh Bao", canRename: false });
+  });
+
   it("runs to the end on timers alone, and a neglected pet only goes to the neighbours", () => {
     const { host } = table(2);
     vi.advanceTimersByTime(20 * 60_000);
