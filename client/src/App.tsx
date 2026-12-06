@@ -5,9 +5,13 @@ import { CaNgua } from "./games/CaNgua.tsx";
 import { Draw } from "./games/Draw.tsx";
 import { GianhDat } from "./games/GianhDat.tsx";
 import { TienLen } from "./games/TienLen.tsx";
+import { TyPhu } from "./games/TyPhu.tsx";
+import { MaSoi } from "./games/MaSoi.tsx";
+import { BauCua } from "./games/BauCua.tsx";
+import { NoiTu } from "./games/NoiTu.tsx";
 import { net, useNet } from "./net.ts";
 
-const BOARDS: Record<GameId, React.ComponentType<GameProps<any>>> = { draw: Draw, tienlen: TienLen, cangua: CaNgua, gianhdat: GianhDat };
+const BOARDS: Record<GameId, React.ComponentType<GameProps<any>>> = { draw: Draw, tienlen: TienLen, cangua: CaNgua, gianhdat: GianhDat, typhu: TyPhu, masoi: MaSoi, baucua: BauCua, noitu: NoiTu };
 
 export function App() {
   const s = useNet();

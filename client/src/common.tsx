@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import type { GameId, PlayerInfo, Ranked, RoomInfo } from "../../shared/protocol.ts";
+import { TyPhuIcon } from "./games/TyPhu.tsx";
+import { MaSoiIcon } from "./games/MaSoi.tsx";
+import { BauCuaIcon } from "./games/BauCua.tsx";
+import { NoiTuIcon } from "./games/NoiTu.tsx";
 import { net, useNet } from "./net.ts";
 
 export const COLORS = ["#ff5a4e", "#2f80ed", "#f5a623", "#17a673", "#9b51e0", "#e84393", "#00a8b5", "#8d6e63"];
@@ -92,6 +96,10 @@ export function GameIcon({ id }: { id: GameId }) {
           </>
         )}
         {id === "gianhdat" && <path d="M16 4l10.4 6v12L16 28 5.6 22V10z" />}
+        {id === "typhu" && <TyPhuIcon />}
+        {id === "masoi" && <MaSoiIcon />}
+        {id === "baucua" && <BauCuaIcon />}
+        {id === "noitu" && <NoiTuIcon />}
       </svg>
     </div>
   );
