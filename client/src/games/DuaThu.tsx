@@ -473,7 +473,17 @@ function Race({ view, room, me }: GameProps<DuaThuView>) {
             {[0, 1, 2, 3].map((k) => (
               <i key={k} className="duathu-ring" ref={(el) => void (rings.current[k] = el)} />
             ))}
-            <button className="duathu-tap" aria-label="Chạy" tabIndex={-1}>
+            <button
+              className="duathu-tap"
+              aria-label="Chạy"
+              tabIndex={-1}
+              onClick={(e) => {
+                // Activated without a pointer, by a screen reader for one.
+                if (e.detail !== 0) return;
+                press();
+                release();
+              }}
+            >
               <Paw />
             </button>
             {racing && my.mark && my.mark[1] > 0 && (
