@@ -170,14 +170,14 @@ export class Room {
         },
         say: (text, kind) => this.say(text, kind),
         online: (id) => !!this.find(id)?.conn,
-        finish: (result) => {
+        finish: (result, opts) => {
           for (const r of result) {
             const x = this.find(r.id);
             if (x) x.score += r.points;
           }
           this.playing = false;
           const winner = this.find(result[0]?.id ?? "");
-          if (winner) this.say(`${winner.name} thắng ván này!`, "good");
+          if (winner && !opts?.quiet) this.say(`${winner.name} thắng ván này!`, "good");
           this.sendRoom();
         },
         rng: this.rng,

@@ -209,7 +209,7 @@ export const createMaSoi: Factory = (seats, host) => {
       .sort((a, b) => rank(a) - rank(b))
       .map((id) => ({ id, points: won(id) ? WIN_POINTS : 0, note: ROLE_NAME[role.get(id)!] }));
     host.say(w === "wolf" ? "Phe Sói thắng! Sói đã áp đảo dân làng." : "Phe Dân làng thắng! Không còn con sói nào.", "good");
-    host.finish(result);
+    host.finish(result, { quiet: true });
     return true;
   }
 

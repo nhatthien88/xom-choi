@@ -12,8 +12,8 @@ export interface Host {
   emit(e: unknown, target?: { only?: string; except?: string }): void;
   say(text: string, kind?: "sys" | "good"): void;
   online(id: string): boolean;
-  /** Game over: the room adds these points to the scoreboard. */
-  finish(result: Ranked[]): void;
+  /** Game over: the room adds these points to the scoreboard and names the first as winner unless `quiet`. */
+  finish(result: Ranked[], opts?: { quiet?: boolean }): void;
   rng(): number;
 }
 
