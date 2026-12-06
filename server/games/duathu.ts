@@ -315,6 +315,13 @@ export const createDuaThu: Factory = (seats, host) => {
     if (phase !== "race" || !track) return;
     stopTicker();
     const len = track.length;
+    // A hold that already lasted long enough counts even though its beat never got to close.
+    for (const id of order) {
+      const h = runs[id].hold;
+      if (!h || runs[id].done) continue;
+      runs[id].hold = null;
+      if (start + h.t + hopAt(h.i)!.ms - HOLD_SLACK_MS <= Date.now()) award(id, h.i, h.g, HOP);
+    }
     const by = [...order].sort((a, b) => (runs[a].done || 99) - (runs[b].done || 99) || runs[b].pos - runs[a].pos);
     by.forEach((id, i) => {
       scores[id] += by.length - i;
