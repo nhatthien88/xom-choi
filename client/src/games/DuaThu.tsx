@@ -481,7 +481,9 @@ function Race({ view, room, me }: GameProps<DuaThuView>) {
                 // Activated without a pointer, by a screen reader for one.
                 if (e.detail !== 0) return;
                 press();
-                release();
+                // There is no letting go to wait for, so an obstacle is held for as long as it needs.
+                if (L.hold) setTimeout(() => hands.current.release(), L.hold.ms + 80);
+                else release();
               }}
             >
               <Paw />
