@@ -7,6 +7,9 @@ import { createTyPhu } from "./typhu.ts";
 import { createMaSoi } from "./masoi.ts";
 import { createBauCua } from "./baucua.ts";
 import { createNoiTu } from "./noitu.ts";
+import { createVeChung } from "./vechung.ts";
+import { createNuoiThu } from "./nuoithu.ts";
+import { createDuaThu } from "./duathu.ts";
 import type { Factory } from "./types.ts";
 
 export const FACTORIES: Record<GameId, Factory> = {
@@ -18,4 +21,7 @@ export const FACTORIES: Record<GameId, Factory> = {
   masoi: createMaSoi,
   baucua: createBauCua,
   noitu: createNoiTu,
+  vechung: createVeChung,
+  nuoithu: createNuoiThu,
+  duathu: createDuaThu,
 };

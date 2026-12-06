@@ -9,9 +9,12 @@ import { TyPhu } from "./games/TyPhu.tsx";
 import { MaSoi } from "./games/MaSoi.tsx";
 import { BauCua } from "./games/BauCua.tsx";
 import { NoiTu } from "./games/NoiTu.tsx";
+import { VeChung } from "./games/VeChung.tsx";
+import { NuoiThu } from "./games/NuoiThu.tsx";
+import { DuaThu } from "./games/DuaThu.tsx";
 import { net, useNet } from "./net.ts";
 
-const BOARDS: Record<GameId, React.ComponentType<GameProps<any>>> = { draw: Draw, tienlen: TienLen, cangua: CaNgua, gianhdat: GianhDat, typhu: TyPhu, masoi: MaSoi, baucua: BauCua, noitu: NoiTu };
+const BOARDS: Record<GameId, React.ComponentType<GameProps<any>>> = { draw: Draw, tienlen: TienLen, cangua: CaNgua, gianhdat: GianhDat, typhu: TyPhu, masoi: MaSoi, baucua: BauCua, noitu: NoiTu, vechung: VeChung, nuoithu: NuoiThu, duathu: DuaThu };
 
 export function App() {
   const s = useNet();

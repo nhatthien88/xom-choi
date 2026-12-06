@@ -1,4 +1,4 @@
-export type GameId = "draw" | "tienlen" | "cangua" | "gianhdat" | "typhu" | "masoi" | "baucua" | "noitu";
+export type GameId = "draw" | "tienlen" | "cangua" | "gianhdat" | "typhu" | "masoi" | "baucua" | "noitu" | "vechung" | "nuoithu" | "duathu";
 
 export interface GameInfo {
   id: GameId;
@@ -17,6 +17,9 @@ export const GAMES: GameInfo[] = [
   { id: "masoi", name: "Ma sói", min: 5, max: 8, desc: "Ban đêm sói chọn người để cắn, ban ngày cả làng tranh luận và bỏ phiếu treo cổ kẻ tình nghi." },
   { id: "baucua", name: "Bầu cua", min: 2, max: 8, desc: "Đặt cược vào bầu, cua, tôm, cá, gà, nai rồi lắc ba xúc xắc. Trúng mặt nào ăn mặt đó." },
   { id: "noitu", name: "Nối từ", min: 2, max: 8, desc: "Nối từ ghép tiếng Việt: tiếng đầu của bạn phải là tiếng cuối của người trước. Hết giờ thì mất mạng, ra từ cụt thì hạ được người kế tiếp." },
+  { id: "vechung", name: "Vẽ chung", min: 2, max: 4, desc: "Mỗi người vẽ một phần của cùng một bức tranh mà không thấy phần của người kia. Hết giờ ghép lại xem ra con gì." },
+  { id: "nuoithu", name: "Nuôi thú chung", min: 2, max: 4, desc: "Cả phòng cùng chăm một bé thú: cho ăn, tắm, chơi cùng. Chăm khéo thì bé lớn nhanh, đây là trò hợp tác." },
+  { id: "duathu", name: "Đua thú", min: 2, max: 8, desc: "Mỗi người một bé thú, bấm đúng nhịp để chạy thật nhanh về đích." },
 ];
 
 export const MAX_ROOM = 8;

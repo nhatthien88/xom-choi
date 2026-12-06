@@ -4,6 +4,9 @@ import { TyPhuIcon } from "./games/TyPhu.tsx";
 import { MaSoiIcon } from "./games/MaSoi.tsx";
 import { BauCuaIcon } from "./games/BauCua.tsx";
 import { NoiTuIcon } from "./games/NoiTu.tsx";
+import { VeChungIcon } from "./games/VeChung.tsx";
+import { NuoiThuIcon } from "./games/NuoiThu.tsx";
+import { DuaThuIcon } from "./games/DuaThu.tsx";
 import { net, useNet } from "./net.ts";
 
 export const COLORS = ["#ff5a4e", "#2f80ed", "#f5a623", "#17a673", "#9b51e0", "#e84393", "#00a8b5", "#8d6e63"];
@@ -100,6 +103,9 @@ export function GameIcon({ id }: { id: GameId }) {
         {id === "masoi" && <MaSoiIcon />}
         {id === "baucua" && <BauCuaIcon />}
         {id === "noitu" && <NoiTuIcon />}
+        {id === "vechung" && <VeChungIcon />}
+        {id === "nuoithu" && <NuoiThuIcon />}
+        {id === "duathu" && <DuaThuIcon />}
       </svg>
     </div>
   );
