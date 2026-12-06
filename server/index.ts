@@ -1,0 +1,67 @@
+import { createReadStream, existsSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { extname, join, normalize, resolve } from "node:path";
+import { WebSocketServer } from "ws";
+import type { C2S } from "../shared/protocol.ts";
+import { Lobby } from "./rooms.ts";
+
+const PORT = Number(process.env.PORT ?? 3000);
+const DIST = resolve(import.meta.dirname, "../dist");
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".json": "application/json",
+  ".woff2": "font/woff2",
+};
+
+const server = createServer((req, res) => {
+  const path = normalize(decodeURIComponent((req.url ?? "/").split("?")[0]));
+  let file = join(DIST, path);
+  if (!file.startsWith(DIST) || !existsSync(file) || statSync(file).isDirectory()) file = join(DIST, "index.html");
+  if (!existsSync(file)) {
+    res.writeHead(404).end("Chưa build giao diện: chạy `npm run build`.");
+    return;
+  }
+  res.writeHead(200, {
+    "content-type": TYPES[extname(file)] ?? "application/octet-stream",
+    "cache-control": file.includes(`${join(DIST, "assets")}`) ? "public, max-age=31536000, immutable" : "no-cache",
+  });
+  createReadStream(file).pipe(res);
+});
+
+const lobby = new Lobby();
+const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 32 * 1024 });
+
+wss.on("connection", (ws) => {
+  let alive = true;
+  const session = lobby.connect({
+    send: (m) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(m)),
+    close: () => ws.close(),
+  });
+  ws.on("message", (data) => {
+    let m: C2S;
+    try {
+      m = JSON.parse(String(data));
+    } catch {
+      return;
+    }
+    if (m && typeof m === "object" && typeof m.t === "string") session.message(m);
+  });
+  ws.on("pong", () => (alive = true));
+  const ping = setInterval(() => {
+    if (!alive) return ws.terminate();
+    alive = false;
+    ws.ping();
+  }, 20_000);
+  ws.on("close", () => {
+    clearInterval(ping);
+    session.close();
+  });
+  ws.on("error", () => ws.terminate());
+});
+
+server.listen(PORT, () => console.log(`Xóm Chơi đang chạy ở http://localhost:${PORT}`));
