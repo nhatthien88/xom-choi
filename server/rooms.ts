@@ -103,6 +103,7 @@ export class Room {
   }
 
   private afterGone(p: Player) {
+    const was = this.hostId;
     if (this.hostId === p.id) this.hostId = this.players.find((x) => x.conn)?.id ?? this.hostId;
     if (this.players.every((x) => !x.conn)) {
       this.reaper ??= setTimeout(() => {
@@ -111,6 +112,8 @@ export class Room {
       }, EMPTY_ROOM_MS);
     }
     this.sendRoom();
+    // A game may show the host things nobody else gets.
+    if (this.hostId !== was) this.sendState();
   }
 
   handle(p: Player, m: C2S) {

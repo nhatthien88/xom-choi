@@ -265,6 +265,15 @@ describe("room edge cases", () => {
     expect(back.room.players.find((p) => p.id === away.id)!.score).toBe(before);
   });
 
+  it("shows the new host what only the host may do in the running game", () => {
+    const { bots, host } = table(2, "nuoithu");
+    expect(host.view.canRename).toBe(true);
+    expect(bots[1].view.canRename).toBe(false);
+    host.session.close();
+    expect(bots[1].room.host).toBe(bots[1].id);
+    expect(bots[1].view.canRename).toBe(true);
+  });
+
   it("gives the room to whoever comes into a room everyone left", () => {
     const lobby = new Lobby();
     const a = new Bot(lobby, "An");
