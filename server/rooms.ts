@@ -20,8 +20,12 @@ interface Player {
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const EMPTY_ROOM_MS = 5 * 60_000;
 const HISTORY = 50;
+const MAX_ROOMS = 2000;
+const CREATES_PER_MIN = 10;
+const MISSES_PER_MIN = 10;
 
-const cleanName = (s: unknown) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, 16);
+const str = (s: unknown) => (typeof s === "string" ? s : "");
+const cleanName = (s: unknown) => str(s).replace(/\s+/g, " ").trim().slice(0, 16);
 
 export class Room {
   players: Player[] = [];
@@ -46,9 +50,16 @@ export class Room {
 
   join(token: string, name: string, conn: Conn): Player | string {
     let p = this.players.find((x) => x.token === token);
-    if (!p && this.players.length >= MAX_ROOM) return "Phòng đã đủ người.";
+    if (!p && this.players.length >= MAX_ROOM) {
+      // Someone who went away and is not in the running round gives up the place.
+      const away = this.players.find((x) => !x.conn && !(this.playing && this.seats.includes(x.id)));
+      if (!away) return "Phòng đã đủ người.";
+      this.players = this.players.filter((x) => x !== away);
+    }
     conn.send({ t: "history", msgs: this.history });
     if (p) {
+      p.conn?.send({ t: "err", msg: "Bạn vừa vào phòng này ở một tab khác." });
+      p.conn?.send({ t: "left" });
       p.conn?.close();
       p.conn = conn;
       if (name) p.name = name;
@@ -58,6 +69,7 @@ export class Room {
       if (!this.hostId) this.hostId = p.id;
       this.say(`${p.name} vào phòng.`);
     }
+    if (!this.find(this.hostId)?.conn) this.hostId = p.id;
     if (this.reaper) clearTimeout(this.reaper);
     this.reaper = null;
     this.sendRoom();
@@ -166,7 +178,6 @@ export class Room {
           this.playing = false;
           const winner = this.find(result[0]?.id ?? "");
           if (winner) this.say(`${winner.name} thắng ván này!`, "good");
-          this.players = this.players.filter((x) => x.conn);
           this.sendRoom();
         },
         rng: this.rng,
@@ -181,7 +192,6 @@ export class Room {
     this.game = null;
     this.playing = false;
     this.seats = [];
-    this.players = this.players.filter((x) => x.conn);
     this.sendRoom();
   }
 
@@ -230,6 +240,8 @@ export class Room {
 
 export class Lobby {
   rooms = new Map<string, Room>();
+  /** Recent room creations and wrong room codes per address. */
+  private attempts = new Map<string, number[]>();
 
   create(): Room {
     let code: string;
@@ -242,8 +254,21 @@ export class Lobby {
     return room;
   }
 
+  private limited(key: string, max: number) {
+    const now = Date.now();
+    const recent = (this.attempts.get(key) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length) this.attempts.set(key, recent);
+    else this.attempts.delete(key);
+    return recent.length >= max;
+  }
+
+  private count(key: string) {
+    if (this.attempts.size > 10_000) this.attempts.clear();
+    this.attempts.set(key, [...(this.attempts.get(key) ?? []), Date.now()]);
+  }
+
   /** One connection: the first message picks the room, the rest go to it. */
-  connect(conn: Conn) {
+  connect(conn: Conn, from = "") {
     let room: Room | null = null;
     let player: Player | null = null;
     return {
@@ -251,11 +276,17 @@ export class Lobby {
         if (m.t === "create" || m.t === "join") {
           if (room) return;
           const name = cleanName(m.name);
-          const token = String(m.token ?? "");
+          const token = str(m.token);
           if (!name) return conn.send({ t: "err", msg: "Hãy nhập tên của bạn." });
           if (token.length < 8 || token.length > 64) return conn.send({ t: "err", msg: "Phiên không hợp lệ." });
-          const target = m.t === "create" ? this.create() : this.rooms.get(String(m.code ?? "").toUpperCase().trim());
-          if (!target) return conn.send({ t: "err", msg: "Không tìm thấy phòng này." });
+          if (this.limited(`${m.t}:${from}`, m.t === "create" ? CREATES_PER_MIN : MISSES_PER_MIN)) return conn.send({ t: "err", msg: "Bạn thử nhiều quá, chờ một phút rồi thử lại nhé." });
+          if (m.t === "create" && this.rooms.size >= MAX_ROOMS) return conn.send({ t: "err", msg: "Máy chủ đang đầy phòng, thử lại sau nhé." });
+          const target = m.t === "create" ? this.create() : this.rooms.get(str(m.code).toUpperCase().trim());
+          if (!target) {
+            this.count(`join:${from}`);
+            return conn.send({ t: "err", msg: "Không tìm thấy phòng này." });
+          }
+          if (m.t === "create") this.count(`create:${from}`);
           const r = target.join(token, name, conn);
           if (typeof r === "string") return conn.send({ t: "err", msg: r });
           room = target;

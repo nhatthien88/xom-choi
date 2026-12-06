@@ -231,3 +231,67 @@ describe("whole games", () => {
     expect(host.room.seats).toEqual([]);
   });
 });
+
+describe("room edge cases", () => {
+  const join = (lobby: Lobby, name: string, code: string, token?: string) => {
+    const b = new Bot(lobby, name, token);
+    b.send({ t: "join", name, token: b.token, code });
+    return b;
+  };
+
+  it("keeps the score of a player who is away when the round ends", () => {
+    const { lobby, bots, host } = table(2, "gianhdat");
+    const away = bots[1];
+    away.session.close();
+    for (let i = 0; i < 400 && host.room.playing; i++) vi.advanceTimersByTime(30_000);
+    expect(host.room.playing).toBe(false);
+    const before = host.room.players.find((p) => p.id === away.id)!;
+    const back = join(lobby, "P1", host.room.code, away.token);
+    expect(back.id).toBe(away.id);
+    expect(back.room.players.find((p) => p.id === away.id)!.score).toBe(before.score);
+  });
+
+  it("gives the room to whoever comes into a room everyone left", () => {
+    const lobby = new Lobby();
+    const a = new Bot(lobby, "An");
+    a.send({ t: "create", name: "An", token: a.token });
+    a.session.close();
+    const b = join(lobby, "Bình", a.room.code);
+    expect(b.room.host).toBe(b.id);
+  });
+
+  it("lets a newcomer take the place of someone who went away from a full lobby", () => {
+    const lobby = new Lobby();
+    const bots = [new Bot(lobby, "P0")];
+    bots[0].send({ t: "create", name: "P0", token: bots[0].token });
+    const code = bots[0].room.code;
+    for (let i = 1; i < 8; i++) bots.push(join(lobby, `P${i}`, code));
+    expect(join(lobby, "Thừa", code).errors).toEqual(["Phòng đã đủ người."]);
+    bots[7].session.close();
+    const late = join(lobby, "Muộn", code);
+    expect(late.errors).toEqual([]);
+    expect(late.room.players.map((p) => p.name)).not.toContain("P7");
+  });
+
+  it("sends the older tab home when the same browser joins twice", () => {
+    const lobby = new Lobby();
+    const a = new Bot(lobby, "An");
+    a.send({ t: "create", name: "An", token: a.token });
+    const again = join(lobby, "An", a.room.code, a.token);
+    expect(a.left).toBe(true);
+    expect(again.id).toBe(a.id);
+  });
+
+  it("stops repeated wrong room codes and survives malformed fields", () => {
+    const lobby = new Lobby();
+    const a = new Bot(lobby, "An");
+    a.send({ t: "create", name: "An", token: a.token });
+    const bad = new Bot(lobby, "X");
+    expect(() => bad.send({ t: "join", name: { toString: 1 }, token: { toString: 1 }, code: { toString: 1 } } as any)).not.toThrow();
+    for (let i = 0; i < 10; i++) join(lobby, "Khách", "ZZZ" + (i % 8 + 2));
+    const blocked = join(lobby, "Khách", a.room.code);
+    expect(blocked.errors[0]).toMatch(/thử nhiều quá/);
+    vi.advanceTimersByTime(61_000);
+    expect(join(lobby, "Khách", a.room.code).errors).toEqual([]);
+  });
+});
