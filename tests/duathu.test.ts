@@ -136,6 +136,31 @@ function solo(ids: string[]) {
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
+describe("đua thú finish order", () => {
+  it("places two racers who finish on the same beat by when they pressed, not by arrival", () => {
+    const g = solo(["a", "b"]);
+    const t = g.begin();
+    let beat = -1;
+    for (let i = 0; i < t.beats.length && g.view().phase === "race" && beat < 0; i++) {
+      // Both press 60 ms after the beat; b's message says so, a's says it pressed 50 ms earlier but arrives second.
+      g.goto(t.beats[i] + 60);
+      g.game.act("b", { k: "tap", t: g.view().at });
+      g.game.act("a", { k: "tap", t: g.view().at - 50 });
+      const hop = t.hops.find((h) => h.i === i);
+      if (hop) {
+        g.goto(t.beats[i] + 60 + hop.ms);
+        g.game.act("b", { k: "up", t: g.view().at });
+        g.game.act("a", { k: "up", t: g.view().at });
+      }
+      const r = g.view().racers;
+      if (r.a.done || r.b.done) beat = i;
+    }
+    const r = g.view().racers;
+    expect(r.a.done && r.b.done).toBeTruthy();
+    expect([r.a.done, r.b.done]).toEqual([1, 2]);
+  });
+});
+
 describe("đua thú tracks", () => {
   const rng = () => {
     let s = 3;

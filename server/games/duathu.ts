@@ -183,6 +183,8 @@ interface Run extends Racer {
   /** Last beat this racer has used up. */
   last: number;
   hold: { i: number; t: number; g: Grade } | null;
+  /** When the press that crossed the line was made. */
+  doneAt: number;
   acts: number[];
 }
 
@@ -232,7 +234,7 @@ export const createDuaThu: Factory = (seats, host) => {
     phase = "race";
     track = buildTrack(leg - 1, host.rng);
     start = Date.now() + COUNT_MS;
-    runs = Object.fromEntries(order.map((id) => [id, { pos: 0, streak: 0, fire: 0, mark: null, done: 0, last: -1, hold: null, acts: [] }]));
+    runs = Object.fromEntries(order.map((id) => [id, { pos: 0, streak: 0, fire: 0, mark: null, done: 0, doneAt: 0, last: -1, hold: null, acts: [] }]));
     finished = 0;
     closed = -1;
     standing = null;
@@ -264,7 +266,7 @@ export const createDuaThu: Factory = (seats, host) => {
     r.last = Math.max(r.last, i);
   }
 
-  function award(id: string, i: number, g: Grade, mark: number) {
+  function award(id: string, i: number, g: Grade, mark: number, t: number) {
     const r = runs[id];
     let d = (g === PERFECT ? PERFECT_GAIN : GOOD_GAIN) * track!.worth[i];
     if (g === PERFECT && order.every((o) => o === id || runs[o].pos > r.pos)) d *= RUBBER;
@@ -280,7 +282,11 @@ export const createDuaThu: Factory = (seats, host) => {
     r.mark = [i, mark];
     r.pos = Math.min(track!.length, r.pos + d);
     if (r.pos < track!.length) return;
-    r.done = ++finished;
+    finished++;
+    r.doneAt = t;
+    // Places go by when the press was made, not by whose message got here first.
+    const home = order.filter((o) => runs[o].doneAt || o === id).sort((a, b) => runs[a].doneAt - runs[b].doneAt);
+    home.forEach((o, n) => (runs[o].done = n + 1));
     if (finished === order.length) after(CHEER_MS, endLeg);
     else if (finished === 1 && clock.left() > GRACE_MS) after(GRACE_MS, endLeg);
   }
@@ -301,12 +307,12 @@ export const createDuaThu: Factory = (seats, host) => {
         const { i: at, t, g } = r.hold;
         if (at === i && start + t + hopAt(at)!.ms - HOLD_SLACK_MS > Date.now()) continue;
         r.hold = null;
-        award(id, at, g, HOP);
+        award(id, at, g, HOP, t);
       } else if (!host.online(id) && r.last < i && i % 2 === 0) {
         // Someone who dropped keeps jogging so the lane is not empty.
         skipTo(r, i - 1);
         r.last = i;
-        award(id, i, GOOD, hopAt(i) ? HOP : GOOD);
+        award(id, i, GOOD, hopAt(i) ? HOP : GOOD, track!.beats[i]);
       } else skipTo(r, i);
     }
   }
@@ -320,7 +326,7 @@ export const createDuaThu: Factory = (seats, host) => {
       const h = runs[id].hold;
       if (!h || runs[id].done) continue;
       runs[id].hold = null;
-      if (start + h.t + hopAt(h.i)!.ms - HOLD_SLACK_MS <= Date.now()) award(id, h.i, h.g, HOP);
+      if (start + h.t + hopAt(h.i)!.ms - HOLD_SLACK_MS <= Date.now()) award(id, h.i, h.g, HOP, h.t);
     }
     const by = [...order].sort((a, b) => (runs[a].done || 99) - (runs[b].done || 99) || runs[b].pos - runs[a].pos);
     by.forEach((id, i) => {
@@ -368,7 +374,7 @@ export const createDuaThu: Factory = (seats, host) => {
     else if (hop) {
       r.hold = { i, t, g };
       r.mark = [i, HOLDING];
-    } else award(id, i, g, g);
+    } else award(id, i, g, g, t);
   }
 
   function release(id: string, a: any) {
@@ -377,7 +383,7 @@ export const createDuaThu: Factory = (seats, host) => {
     const { i, t, g } = r.hold;
     r.hold = null;
     if (when(a) - t < hopAt(i)!.ms - HOLD_SLACK_MS) fail(r, i, FALL);
-    else award(id, i, g, HOP);
+    else award(id, i, g, HOP, t);
   }
 
   after(PICK_MS, startLeg);
