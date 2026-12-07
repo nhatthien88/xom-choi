@@ -9,7 +9,7 @@ import { SKIN_ART } from "./bom-art.ts";
 import { EXTRA_POSE, FX, THEME_ART } from "./sansap-art.ts";
 import { type Pose, SanSapNet, TileStore } from "./sansap-net.ts";
 import "./sansap.css";
-import { img, renderDpr } from "./sprite.ts";
+import { bgScale, img, renderDpr } from "./sprite.ts";
 
 export function SanSapIcon() {
   return (
@@ -30,6 +30,10 @@ const CHAR = 1.2;
 const CRUMBLE_MS = 380;
 /** Canvas cache một tầng không quá chừng này điểm ảnh mỗi chiều. */
 const CACHE_MAX = 2048;
+/** Số ô vẽ thêm mỗi frame khi dựng lại cache một tầng. */
+const BUILD_STEP = 48;
+/** Máy chậm (trung bình frame dài hơn mức này) thì hạ độ phân giải canvas từng bước, thấp nhất 1. */
+const SLOW_FRAME_MS = 24;
 
 /** Trộn màu `hex` với trắng (t > 0) hoặc đen (t < 0). */
 function shade(hex: string, t: number) {
@@ -87,13 +91,18 @@ interface LayerCache {
   res: number;
   ver: number;
   color: string;
+  /** Độ phân giải đã xin (res có thể nhỏ hơn nếu chạm CACHE_MAX). */
+  want: number;
+  /** Số ô đã vẽ xong (dựng dần qua nhiều frame). */
+  done: number;
 }
 
-function buildLayer(c: LayerCache | undefined, board: Board, st: Uint8Array, color: string, res: number, ver: number): LayerCache {
-  const w = Math.min(CACHE_MAX, Math.ceil(board.halfW * 2 * res) + 4);
-  const h = Math.min(CACHE_MAX, Math.ceil(board.halfH * 2 * res) + 4);
-  res = Math.min(res, (w - 4) / (board.halfW * 2), (h - 4) / (board.halfH * 2));
-  const cv = c?.cv ?? document.createElement("canvas");
+/** Bắt đầu dựng cache một tầng vào canvas `cv` (có sẵn thì dùng lại). Gọi `stepLayer` để vẽ ô. */
+function startLayer(cv: HTMLCanvasElement | undefined, board: Board, color: string, want: number, ver: number): LayerCache {
+  const w = Math.min(CACHE_MAX, Math.ceil(board.halfW * 2 * want) + 4);
+  const h = Math.min(CACHE_MAX, Math.ceil(board.halfH * 2 * want) + 4);
+  const res = Math.min(want, (w - 4) / (board.halfW * 2), (h - 4) / (board.halfH * 2));
+  cv ??= document.createElement("canvas");
   if (cv.width !== w || cv.height !== h) {
     cv.width = w;
     cv.height = h;
@@ -101,14 +110,23 @@ function buildLayer(c: LayerCache | undefined, board: Board, st: Uint8Array, col
   const ctx = cv.getContext("2d")!;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  const sp = tileSprite(color, res);
+  return { cv, res, ver, color, want, done: 0 };
+}
+
+/** Vẽ tiếp tối đa `max` ô còn nguyên; trả về true khi xong cả tầng. */
+function stepLayer(c: LayerCache, board: Board, st: Uint8Array, max: number) {
+  const ctx = c.cv.getContext("2d")!;
+  const sp = tileSprite(c.color, c.res);
   const o = sp.width / 2;
-  for (let i = 0; i < board.tiles.length; i++) {
+  const { width: w, height: h } = c.cv;
+  const end = Math.min(board.tiles.length, c.done + max);
+  for (let i = c.done; i < end; i++) {
     if (st[i] !== T_OK) continue;
     const t = board.tiles[i];
-    ctx.drawImage(sp, w / 2 + t.x * res - o, h / 2 + t.y * res - o);
+    ctx.drawImage(sp, w / 2 + t.x * c.res - o, h / 2 + t.y * c.res - o);
   }
-  return { cv, res, ver, color };
+  c.done = end;
+  return end >= board.tiles.length;
 }
 
 /** Xóa một ô khỏi cache (ô vừa bị chạm), không phải vẽ lại cả tầng. */
@@ -122,6 +140,28 @@ function eraseTile(c: LayerCache, board: Board, i: number) {
   hexPath(ctx, t.x, t.y, HEX_R - 0.5);
   ctx.fill();
   ctx.restore();
+}
+
+/** Nền (ảnh chủ đề phủ kín + lớp tối) dựng sẵn đúng cỡ canvas: mỗi frame chỉ chép 1:1, canvas đục nên trình duyệt khỏi ghép thêm lớp nền. */
+let bgCache: { key: string; cv: HTMLCanvasElement } | null = null;
+function bgLayer(src: string, w: number, h: number) {
+  const key = `${src}|${w}x${h}`;
+  if (bgCache?.key === key) return bgCache.cv;
+  const im = img(src, bgScale(Math.max(w / 1600, h / 900)));
+  const cv = bgCache?.cv ?? document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  const c = cv.getContext("2d", { alpha: false })!;
+  c.fillStyle = "#1d1830";
+  c.fillRect(0, 0, w, h);
+  if (im) {
+    const s = Math.max(w / im.width, h / im.height);
+    c.drawImage(im, (w - im.width * s) / 2, (h - im.height * s) / 2, im.width * s, im.height * s);
+  }
+  c.fillStyle = "rgba(14,10,32,.62)";
+  c.fillRect(0, 0, w, h);
+  if (im) bgCache = { key, cv };
+  return cv;
 }
 
 /** Chỉ ghi DOM khi chữ đổi, tránh tính lại layout mỗi frame. */
@@ -430,11 +470,19 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
     const air: boolean[] = [];
     const NL = boards.length;
     /** Cache từng tầng, kèm độ phân giải mong muốn lúc dựng. */
-    const caches: ((LayerCache & { want: number }) | undefined)[] = [];
+    const caches: (LayerCache | undefined)[] = [];
+    /** Cache đang dựng dần (đổi tầng/độ tối/tỉ lệ): xong mới thay cache cũ, tránh frame giật vì dựng cả tầng một lúc. */
+    const pending: (LayerCache | undefined)[] = [];
+    const spare: (HTMLCanvasElement | undefined)[] = [];
     let cam: { x: number; y: number; d: number; sc: number } | null = null;
+    // Độ phân giải tự hạ khi máy không kịp (chép canvas lên màn tốn tỉ lệ với số điểm ảnh).
+    let dprCap = Infinity;
+    let slowSum = 0;
+    let slowN = 0;
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
-      const dt = Math.min(100, now - last);
+      const gap = now - last;
+      const dt = Math.min(100, gap);
       last = now;
       const cv = canvasRef.current;
       const n = netRef.current;
@@ -444,8 +492,16 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
       const v = viewRef.current;
       const snap = n.latest();
       if (!snap) return;
-      const ctx = cv.getContext("2d")!;
-      const dpr = renderDpr();
+      const ctx = cv.getContext("2d", { alpha: false })!;
+      if (gap < 250) {
+        slowSum += gap;
+        if (++slowN === 40) {
+          const cur = Math.min(dprCap, renderDpr());
+          if (slowSum / slowN > SLOW_FRAME_MS && cur > 1) dprCap = Math.max(1, cur - 0.25);
+          slowSum = slowN = 0;
+        }
+      }
+      const dpr = Math.min(dprCap, renderDpr());
       const cw = cv.clientWidth;
       const ch = cv.clientHeight;
       if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) {
@@ -458,8 +514,7 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
 
       // Ô vừa bị chạm: xóa khỏi cache (cache cũ hơn bàn hiện tại thì sẽ dựng lại cả tầng bên dưới).
       for (const e of erasedRef.current.splice(0)) {
-        const c = caches[e.l];
-        if (c && c.ver === store.ver) eraseTile(c, boards[e.l], e.i);
+        for (const c of [caches[e.l], pending[e.l]]) if (c && c.ver === store.ver) eraseTile(c, boards[e.l], e.i);
       }
 
       // Camera: bám người chơi (hoặc người còn sống khi đang xem), độ sâu theo tầng người đó, mượt khi rơi tầng.
@@ -490,14 +545,9 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
         return k;
       };
 
-      // Nền là CSS của canvas (trình duyệt tự ghép), mỗi frame chỉ cần xóa.
-      if (cv.dataset.bg !== theme.bg) {
-        cv.dataset.bg = theme.bg;
-        cv.style.background = `linear-gradient(rgba(14,10,32,.62), rgba(14,10,32,.62)), #1d1830 url("${theme.bg}") center / cover`;
-      }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
-      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(bgLayer(theme.bg, cv.width, cv.height), 0, 0);
 
       // Bụi khi nhảy và khi đáp đất.
       poses.forEach((p, i) => {
@@ -591,13 +641,21 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
           const board = boards[L];
           const color = shade(theme.floors[L % theme.floors.length], -DIM[Math.max(0, Math.min(2, L - goal))]);
           const k = kAt(L);
-          // Camera đã đứng yên thì cache dựng đúng tỉ lệ màn để blit 1:1 (nhanh nhất); đang chuyển thì dùng tạm cache cũ.
-          const want = C.sc * Math.pow(PAR, L - goal) * dpr;
-          const settled = C.sc === tsc && C.d === fd;
+          // Cache dựng đúng tỉ lệ màn lúc camera đứng yên để blit 1:1 (nhanh nhất); đang chuyển thì blit co giãn cache cũ.
+          const want = tsc * Math.pow(PAR, L - goal) * dpr;
           let c = caches[L];
-          const off = c ? Math.abs(Math.log2(c.want / want)) : 9;
-          if (!c || c.ver !== store.ver || ((c.color !== color || (off > 0 && (settled || off > 0.3))) && !rebuilt)) {
-            c = caches[L] = { ...buildLayer(c, board, store.st[L], color, want, store.ver), want };
+          if (!c || c.ver !== store.ver) {
+            c = caches[L] = startLayer(c?.cv, board, color, want, store.ver);
+            stepLayer(c, board, store.st[L], Infinity);
+            pending[L] = undefined;
+          } else if (c.color !== color || c.want !== want) {
+            let p = pending[L];
+            if (!p || p.ver !== store.ver || p.color !== color || p.want !== want) p = pending[L] = startLayer(p?.cv ?? spare[L], board, color, want, store.ver);
+            if (!rebuilt && stepLayer(p, board, store.st[L], BUILD_STEP)) {
+              spare[L] = c.cv;
+              c = caches[L] = p;
+              pending[L] = undefined;
+            }
             rebuilt = true;
           }
           ctx.globalAlpha = alpha;
