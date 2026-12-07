@@ -84,6 +84,10 @@ describe("nối từ words", () => {
     expect(judge(dead, "bà con", none, true)).toMatchObject({ ok: false, why: expect.stringMatching(/Chưa được dùng từ cụt/) });
     expect(answers("ai mượn")).toEqual(["mượn cớ"]);
     expect(judge("mượn cớ", "ai mượn", none, true)).toMatchObject({ ok: true, dead: true });
+    // The hint given on time out is never a dead end while another word works.
+    const hint = answers("bài viết")[0];
+    expect(answers(hint).length).toBeGreaterThan(0);
+    expect(judge(hint, "bài viết", none, true)).toMatchObject({ ok: true, dead: false });
   });
 
   it("offers answers that are words and continue the chain, the ones that can be continued first", () => {

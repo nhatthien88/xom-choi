@@ -58,7 +58,9 @@ const isDead = (word: string, used: ReadonlySet<string>) => {
 export function answers(word: string, used: ReadonlySet<string> = new Set()): string[] {
   const k = syllables(word).join(" ");
   const free = follows(k).filter((x) => !used.has(x));
-  return [...free.filter((x) => OPEN.has(x)), ...free.filter((x) => !OPEN.has(x))].map((x) => DICT.get(x)!);
+  const rest = free.filter((x) => !OPEN.has(x));
+  const dead = (x: string) => !follows(x).some((y) => !used.has(y));
+  return [...free.filter((x) => OPEN.has(x)), ...rest.filter((x) => !dead(x)), ...rest.filter(dead)].map((x) => DICT.get(x)!);
 }
 
 export type Verdict = { ok: true; key: string; word: string; dead: boolean } | { ok: false; why: string };
