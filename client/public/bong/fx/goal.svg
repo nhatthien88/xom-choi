@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="200" viewBox="0 0 640 200">
+<defs>
+  <linearGradient id="gtxt" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fff8b0"/>
+    <stop offset="48%" stop-color="#ffd43b"/>
+    <stop offset="100%" stop-color="#ff7b00"/>
+  </linearGradient>
+  <linearGradient id="gbg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ef3b4c"/>
+    <stop offset="50%" stop-color="#ff5a67"/>
+    <stop offset="100%" stop-color="#2575fc"/>
+  </linearGradient>
+</defs>
+<g>
+  <!-- Outer comic sunburst -->
+  <polygon points="615.0,100.0 537.3,116.0 575.5,143.0 479.1,143.8 467.5,174.5 378.2,159.9 320.0,186.0 261.8,159.9 172.5,174.5 160.9,143.8 64.5,143.0 102.7,116.0 25.0,100.0 102.7,84.0 64.5,57.0 160.9,56.2 172.5,25.5 261.8,40.1 320.0,14.0 378.2,40.1 467.5,25.5 479.1,56.2 575.5,57.0 537.3,84.0" fill="#ffd43b" stroke="#1f1a2e" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Dynamic slanted ribbon pill -->
+  <g transform="rotate(-2.5 320 100)">
+    <rect x="66" y="42" width="508" height="116" rx="28" fill="url(#gbg)" stroke="#1f1a2e" stroke-width="6"/>
+    <rect x="78" y="52" width="484" height="96" rx="20" fill="none" stroke="#ffffff" stroke-width="3" stroke-dasharray="14 8" opacity=".65"/>
+    <!-- 3D shadow text -->
+    <text x="320" y="136" text-anchor="middle" font-family="Arial Black,Impact,Verdana,sans-serif" font-weight="900" font-size="96" letter-spacing="3" fill="#1f1a2e" stroke="#1f1a2e" stroke-width="18" stroke-linejoin="round">VÀOOO!</text>
+    <!-- Main golden text -->
+    <text x="320" y="128" text-anchor="middle" font-family="Arial Black,Impact,Verdana,sans-serif" font-weight="900" font-size="96" letter-spacing="3" fill="url(#gtxt)" stroke="#1f1a2e" stroke-width="10" stroke-linejoin="round" paint-order="stroke">VÀOOO!</text>
+    <!-- Glossy top highlight -->
+    <text x="320" y="125" text-anchor="middle" font-family="Arial Black,Impact,Verdana,sans-serif" font-weight="900" font-size="96" letter-spacing="3" fill="#ffffff" opacity=".22">VÀOOO!</text>
+  </g>
+  <!-- Sparkle stars -->
+  <polygon points="68.0,28.0 72.8,39.4 85.1,40.4 75.7,48.5 78.6,60.6 68.0,54.1 57.4,60.6 60.3,48.5 50.9,40.4 63.2,39.4" fill="#ffd43b" stroke="#1f1a2e" stroke-width="2.5" stroke-linejoin="round"/><polygon points="572.0,24.0 577.3,36.7 591.0,37.8 580.6,46.8 583.8,60.2 572.0,53.0 560.2,60.2 563.4,46.8 553.0,37.8 566.7,36.7" fill="#ffd43b" stroke="#1f1a2e" stroke-width="2.5" stroke-linejoin="round"/><polygon points="88.0,146.0 91.7,154.9 101.3,155.7 94.0,161.9 96.2,171.3 88.0,166.3 79.8,171.3 82.0,161.9 74.7,155.7 84.3,154.9" fill="#ffffff" stroke="#1f1a2e" stroke-width="2.5" stroke-linejoin="round"/><polygon points="554.0,143.0 558.0,152.5 568.3,153.4 560.4,160.1 562.8,170.1 554.0,164.8 545.2,170.1 547.6,160.1 539.7,153.4 550.0,152.5" fill="#ffffff" stroke="#1f1a2e" stroke-width="2.5" stroke-linejoin="round"/><polygon points="320.0,7.0 323.4,15.3 332.4,16.0 325.6,21.8 327.6,30.5 320.0,25.9 312.4,30.5 314.4,21.8 307.6,16.0 316.6,15.3" fill="#fff4a8" stroke="#1f1a2e" stroke-width="2.5" stroke-linejoin="round"/>
+</g></svg>
