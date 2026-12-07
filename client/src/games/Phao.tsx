@@ -436,7 +436,9 @@ function PhaoBattle({ view, room, me }: GameProps<PhaoView>) {
   // Keyboard controls (Desktop convenience)
   useEffect(() => {
     const isInteractiveEl = (el: Element | null) =>
-      !!el && /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(el.tagName);
+      !!el &&
+      !el.classList.contains("phao-fire-btn") &&
+      /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(el.tagName);
     const onKeyDown = (e: KeyboardEvent) => {
       const active = document.activeElement;
       if (active?.tagName === "INPUT" || active?.tagName === "TEXTAREA") return;
