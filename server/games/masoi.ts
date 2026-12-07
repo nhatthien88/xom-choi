@@ -256,10 +256,19 @@ export const createMaSoi: Factory = (seats, host) => {
         votes[pid] = a.id;
       } else return;
       const before = phase;
+      const end = clock.left();
       hurry();
       // A choice in the night goes only to whoever made it (and the pack), so nobody can count them.
       if (before === "night" && phase === "night" && host.updateFor) {
-        host.updateFor(role.get(pid) === "wolf" ? living().filter((id) => role.get(id) === "wolf") : [pid]);
+        // Once every choice is in, everyone who chooses learns the night got shorter.
+        const shorter = clock.left() < end - 100;
+        host.updateFor(
+          shorter
+            ? living().filter((id) => role.get(id) !== "villager")
+            : role.get(pid) === "wolf"
+              ? living().filter((id) => role.get(id) === "wolf")
+              : [pid],
+        );
       } else host.update();
     },
     chat(pid) {
@@ -270,8 +279,10 @@ export const createMaSoi: Factory = (seats, host) => {
     },
     presence() {
       const before = phase;
+      const end = clock.left();
       hurry();
       if (phase !== before) host.update();
+      else if (phase === "night" && clock.left() < end - 100) host.updateFor?.(living().filter((id) => role.get(id) !== "villager"));
     },
     dispose: () => clock.clear(),
   };

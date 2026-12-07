@@ -307,4 +307,17 @@ describe("ma sói in a room", () => {
     watcher.send({ t: "chat", text: "sói là P1" });
     expect(watcher.errors).toEqual(["Ván đang chạy, khán giả chỉ được xem."]);
   });
+
+  it("shows the shorter night to everyone who chooses once all choices are in", () => {
+    const { bots } = table(5);
+    const choosers = bots.filter((b) => b.view.night).sort((a, b) => Number(b.role === "wolf") - Number(a.role === "wolf"));
+    const wolf = choosers[0];
+    const last = choosers.at(-1)!;
+    expect(last.role).not.toBe("wolf");
+    for (const b of choosers) if (b !== last) b.act({ k: "pick", id: b.view.night!.targets[0] });
+    const seen = wolf.states;
+    last.act({ k: "pick", id: last.view.night!.targets[0] });
+    expect(wolf.states).toBe(seen + 1);
+    expect(wolf.view.left).toBeLessThanOrEqual(6_000);
+  });
 });
