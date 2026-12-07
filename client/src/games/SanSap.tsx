@@ -20,9 +20,9 @@ export function SanSapIcon() {
   );
 }
 
-/** Góc nhìn 3/4: trục y nén lại, mỗi tầng thấp hơn tầng trên GAP đơn vị trên màn hình. */
-const K = 0.6;
-const GAP = 120;
+/** Góc nhìn 3/4: mặt ô vẽ thẳng từ trên xuống, thành bên lòi xuống dưới; mỗi tầng thấp hơn tầng trên GAP đơn vị. */
+const K = 1;
+const GAP = 96;
 const DARK = [0, 0.22, 0.4];
 const CRUMBLE_MS = 520;
 
@@ -46,8 +46,8 @@ function tileImg(src: string, dark: number, w: number, h: number): CanvasImageSo
   const im = img(src);
   if (!im) return null;
   const cv = document.createElement("canvas");
-  cv.width = w * 3;
-  cv.height = h * 3;
+  cv.width = w * 2;
+  cv.height = h * 2;
   const x = cv.getContext("2d")!;
   x.drawImage(im, 0, 0, cv.width, cv.height);
   if (dark > 0) {
@@ -363,8 +363,8 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
       const sy = (p: { y: number; depth: number }) => p.y * K + p.depth * GAP;
 
       // Camera.
-      const minY = -board.halfH * K - 110;
-      const maxY = board.halfH * K + (LAYERS - 1) * GAP + 50;
+      const minY = -board.halfH * K - 100;
+      const maxY = board.halfH * K + (LAYERS - 1) * GAP + 70;
       const W = board.halfW * 2 + 40;
       const H = maxY - minY;
       const fit = Math.min(cw / W, ch / H);
@@ -465,7 +465,8 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
         ctx.restore();
         if (win && !ghost) {
           const c = img(FX.crown);
-          if (c) ctx.drawImage(c, bx - 20, by - 128 + Math.sin(now / 200) * 4, 40, 40);
+          // Đáy vương miện (24,42) đặt lên đỉnh đầu, khoảng (49,14) trong khung 96×96.
+          if (c) ctx.drawImage(c, bx + 1 - 24, by - p.z - 74 - 42 + Math.sin(now / 200) * 3, 48, 48);
         }
       };
 
@@ -475,25 +476,27 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
           const art = theme.layers[L];
           const dark = DARK[L];
           const st = store.st[L];
+          const broken = new Map<number, number>();
+          for (const c of crumbles) if (c.l === L) broken.set(c.i, c.at);
+          // Ô theo y tăng dần (cùng y thì x tăng dần) để mặt trên ô dưới che thành bên ô trên.
           for (let i = 0; i < board.tiles.length; i++) {
             const t = board.tiles[i];
-            if (st[i] === T_GONE) continue;
             let x = t.x;
             const y = t.y * K + L * GAP;
-            if (st[i] === T_WARN) {
+            let src = art.normal;
+            if (st[i] === T_GONE) {
+              const at = broken.get(i);
+              if (at === undefined) continue;
+              const f = (now - at) / CRUMBLE_MS;
+              src = art.crumble[Math.min(2, Math.floor(f * 3))];
+              ctx.globalAlpha = Math.max(0, 1 - f * f);
+            } else if (st[i] === T_WARN) {
               const el = now - store.at[L][i];
               x += Math.sin(now / 22 + i) * (1 + 2 * Math.min(1, el / 800));
+              src = art.warn;
             }
-            const im = tileImg(st[i] === T_WARN ? art.warn : art.normal, dark, tw, th);
+            const im = tileImg(src, dark, tw, th);
             if (im) ctx.drawImage(im, x - ax * scaleR, y - ay * scaleR, tw * scaleR, th * scaleR);
-          }
-          for (const c of crumbles) {
-            if (c.l !== L) continue;
-            const t = board.tiles[c.i];
-            const f = (now - c.at) / CRUMBLE_MS;
-            const im = tileImg(art.crumble[Math.min(2, Math.floor(f * 3))], dark, tw, th);
-            ctx.globalAlpha = 1 - f * f;
-            if (im) ctx.drawImage(im, t.x - ax * scaleR, t.y * K + L * GAP + f * f * 90 - ay * scaleR, tw * scaleR, th * scaleR);
             ctx.globalAlpha = 1;
           }
         }
@@ -534,7 +537,9 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
         const im = img(f.kind === "dust" ? FX.dust : FX.poof);
         const s = f.kind === "dust" ? 14 + t * 18 : 50 + t * 60;
         ctx.globalAlpha = 1 - t;
-        if (im) ctx.drawImage(im, f.x + (f.vx ?? 0) * t - s / 2, f.y - s / 2 - (f.kind === "dust" ? t * 10 : 0), s, s);
+        // Tâm bụi ở (16,20)/32, tâm poof ở giữa ảnh.
+        const oy = f.kind === "dust" ? (s * 20) / 32 + t * 10 : s / 2;
+        if (im) ctx.drawImage(im, f.x + (f.vx ?? 0) * t - s / 2, f.y - oy, s, s);
         ctx.globalAlpha = 1;
       }
 
