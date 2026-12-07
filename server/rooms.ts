@@ -48,8 +48,8 @@ const str = (s: unknown) => (typeof s === "string" ? s : "");
 // Control, invisible and direction-changing characters let one name pass for another.
 const cleanName = (s: unknown) =>
   str(s)
-    .normalize("NFC")
     .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u115F\u1160\u3164\uFFA0]/gu, "")
+    .normalize("NFC")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 16);

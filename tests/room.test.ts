@@ -317,7 +317,9 @@ describe("room edge cases", () => {
     a.send({ t: "create", name: "An", token: a.token });
     const b = join(lobby, "an", a.room.code);
     const c = join(lobby, "B\u202eình\u200b", a.room.code);
-    expect(a.room.players.map((p) => p.name)).toEqual(["An", "an 2", "Bình"]);
+    const d = join(lobby, "Bi\u200d\u0300nh", a.room.code);
+    expect(a.room.players.map((p) => p.name)).toEqual(["An", "an 2", "Bình", "Bình 2"]);
+    expect(d.errors).toEqual([]);
     expect(b.errors).toEqual([]);
     expect(c.errors).toEqual([]);
   });
