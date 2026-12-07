@@ -46,6 +46,8 @@ export interface RoomInfo {
   playing: boolean;
   /** Players seated in the running game; others watch. */
   seats: string[];
+  /** Newcomers are turned away; people already in the room can still come back. */
+  locked: boolean;
 }
 
 export interface ChatMsg {
@@ -64,6 +66,8 @@ export type C2S =
   | { t: "start" }
   | { t: "end" }
   | { t: "leave" }
+  | { t: "lock"; on: boolean }
+  | { t: "kick"; id: string }
   | { t: "act"; a: any };
 
 export type S2C =

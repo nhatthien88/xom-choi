@@ -89,6 +89,9 @@ input:focus { box-shadow: 0 0 0 3px var(--yellow); }
 .players .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .players .name i { font-weight: 500; color: var(--muted); font-style: normal; }
 .players .score { margin-left: auto; font-weight: 800; background: var(--yellow); border: 2px solid var(--line); border-radius: 9px; padding: 0 8px; min-width: 30px; text-align: center; }
+.codechip .lock { vertical-align: -2px; margin-right: 4px; }
+.players .kick { flex: none; width: 24px; height: 24px; padding: 0; border: 2px solid var(--line); border-radius: 50%; background: var(--paper); color: var(--red); font: inherit; font-size: 12px; font-weight: 800; line-height: 1; cursor: pointer; }
+.players .kick:hover { background: var(--red); color: #fff; }
 .tag { font-size: 11px; font-weight: 700; background: var(--teal); color: #fff; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
 .tag.gray { background: var(--muted); }
 .avatar { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; border: 2px solid var(--line); }

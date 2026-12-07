@@ -62,6 +62,9 @@ export class Room {
   game: Game | null = null;
   seats: string[] = [];
   playing = false;
+  locked = false;
+  /** Tokens of people the host sent away; they cannot come back. */
+  private banned = new Set<string>();
   private history: ChatMsg[] = [];
   private chatSeq = 0;
   private reaper: ReturnType<typeof setTimeout> | null = null;
@@ -79,7 +82,9 @@ export class Room {
   }
 
   join(token: string, name: string, conn: Conn): Player | string {
+    if (this.banned.has(token)) return "Bạn đã bị mời ra khỏi phòng này.";
     let p = this.players.find((x) => x.token === token);
+    if (!p && this.locked) return "Phòng đã khóa, không nhận người mới.";
     if (!p && this.players.length >= MAX_ROOM) {
       // Someone who went away and is not in the running round gives up the place.
       const away = this.players.find((x) => !x.conn && Date.now() - x.awaySince >= AWAY_EVICT_MS && !(this.playing && this.seats.includes(x.id)));
@@ -149,6 +154,21 @@ export class Room {
     this.afterGone(p);
   }
 
+  private kick(id: unknown) {
+    const p = this.players.find((x) => x.id === id);
+    if (!p || p.id === this.hostId) return;
+    // Games keep showing everyone they started with, so a seat only empties between rounds.
+    if (this.playing && this.seats.includes(p.id)) throw new Error("Đợi hết ván mới mời được người đang chơi.");
+    this.banned.add(p.token);
+    p.conn?.send({ t: "err", msg: "Chủ phòng đã mời bạn ra khỏi phòng." });
+    p.conn?.send({ t: "left" });
+    p.conn?.close();
+    p.conn = null;
+    this.players = this.players.filter((x) => x !== p);
+    this.say(`${p.name} đã bị mời ra khỏi phòng.`);
+    this.afterGone(p);
+  }
+
   private remove(p: Player) {
     this.players = this.players.filter((x) => x !== p);
     this.say(`${p.name} rời phòng.`);
@@ -169,6 +189,7 @@ export class Room {
   }
 
   handle(p: Player, m: C2S) {
+    if (!this.players.includes(p)) return;
     if (this.claimHost(p)) {
       this.sendRoom();
       this.sendState();
@@ -199,6 +220,14 @@ export class Room {
         return this.toLobby();
       case "leave":
         return this.leave(p);
+      case "lock":
+        if (!isHost) return;
+        this.locked = !!m.on;
+        this.say(this.locked ? "Chủ phòng đã khóa phòng, không nhận người mới." : "Chủ phòng đã mở khóa phòng.");
+        return this.sendRoom();
+      case "kick":
+        if (!isHost) return;
+        return this.kick(m.id);
       case "act":
         if (!this.game || !this.playing || !this.allowAct(p)) return;
         return this.game.act(p.id, m.a);
@@ -301,6 +330,7 @@ export class Room {
         game: this.gameId,
         playing: this.playing,
         seats: this.game ? this.seats : [],
+        locked: this.locked,
       };
       x.conn.send({ t: "room", room });
     }
@@ -377,7 +407,8 @@ export class Lobby {
           player = r;
           return;
         }
-        if (!room || !player) return;
+        // A tab replaced by a newer one, or a kicked player, no longer speaks for the player.
+        if (!room || !player || player.conn !== conn) return;
         room.handle(player, m);
         if (m.t === "leave") room = player = null;
       },
