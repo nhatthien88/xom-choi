@@ -3,6 +3,8 @@ import { NOITU_WORDS } from "./noitu-words.ts";
 import { AWAY_MS, Countdown, type Factory } from "./types.ts";
 
 export const NOITU_TURN_MS = 20_000;
+/** Dead-end words only knock someone once every player has had this many turns to link. */
+export const NOITU_SAFE_ROUNDS = 3;
 const CHAIN_SHOWN = 8;
 const TONES = /[\u0300\u0301\u0303\u0309\u0323]/g;
 
@@ -47,17 +49,27 @@ const STARTS = [...OPEN].filter((k) => follows(k).filter((x) => OPEN.has(x)).len
 
 export const isWord = (text: string) => DICT.has(syllables(text).join(" "));
 
+const isDead = (word: string, used: ReadonlySet<string>) => {
+  const k = syllables(word).join(" ");
+  return !follows(k).some((x) => x !== k && !used.has(x));
+};
+
 /** Unused words that may be played after `word` (dictionary spelling), safest answers first. */
 export function answers(word: string, used: ReadonlySet<string> = new Set()): string[] {
   const k = syllables(word).join(" ");
   const free = follows(k).filter((x) => !used.has(x));
-  return [...free.filter((x) => OPEN.has(x)), ...free.filter((x) => !OPEN.has(x))].map((x) => DICT.get(x)!);
+  const rest = free.filter((x) => !OPEN.has(x));
+  const dead = (x: string) => !follows(x).some((y) => !used.has(y));
+  return [...free.filter((x) => OPEN.has(x)), ...rest.filter((x) => !dead(x)), ...rest.filter(dead)].map((x) => DICT.get(x)!);
 }
 
 export type Verdict = { ok: true; key: string; word: string; dead: boolean } | { ok: false; why: string };
 
-/** Judge `text` as the word after `prev`. `used` holds the keys already played. */
-export function judge(text: string, prev: string, used: ReadonlySet<string>): Verdict {
+/**
+ * Judge `text` as the word after `prev`. `used` holds the keys already played.
+ * With `safe`, a dead-end word is refused while some other word still continues `prev`.
+ */
+export function judge(text: string, prev: string, used: ReadonlySet<string>, safe = false): Verdict {
   const s = syllables(text);
   const need = prev.split(" ")[1];
   if (s.length !== 2) return { ok: false, why: "Hãy gõ một từ gồm đúng hai tiếng." };
@@ -67,7 +79,11 @@ export function judge(text: string, prev: string, used: ReadonlySet<string>): Ve
   if (!word) return { ok: false, why: `"${text.trim().toLowerCase()}" không có trong từ điển.` };
   if (used.has(key)) return { ok: false, why: `"${word}" đã được dùng rồi.` };
   // A word nothing can follow knocks the next player.
-  return { ok: true, key, word, dead: !follows(key).some((x) => !used.has(x)) };
+  const dead = !follows(key).some((x) => !used.has(x));
+  if (dead && safe && answers(prev, used).some((w) => w !== word && !isDead(w, used))) {
+    return { ok: false, why: `Chưa được dùng từ cụt "${word}": hãy chọn từ khác.` };
+  }
+  return { ok: true, key, word, dead };
 }
 
 /** What one player sees of a running Nối từ game. Nothing is hidden: every player gets the same view. */
@@ -85,6 +101,8 @@ export interface NoiTuView {
   chain: { by: string | null; word: string }[];
   /** Words each player has linked. */
   linked: Record<string, number>;
+  /** Words still to link before a dead-end word may knock someone; 0 once it may. */
+  safeLeft: number;
   /** The latest refused try of the player whose turn it is. */
   miss: { text: string; why: string } | null;
   /** The latest player who lost a life: out of time (`hint` is a word that would have worked) or knocked by the dead-end word `dead`. */
@@ -110,6 +128,8 @@ export const createNoiTu: Factory = (seats, host) => {
   let total = NOITU_TURN_MS;
   let result: Ranked[] | undefined;
   const clock = new Countdown();
+  const safeWords = NOITU_SAFE_ROUNDS * order.length;
+  const safeLeft = () => Math.max(0, safeWords - Object.values(linked).reduce((a, b) => a + b, 0));
 
   function give() {
     const free = STARTS.filter((k) => !used.has(k));
@@ -178,6 +198,7 @@ export const createNoiTu: Factory = (seats, host) => {
         need: word.split(" ")[1],
         chain: chain.slice(-CHAIN_SHOWN),
         linked,
+        safeLeft: safeLeft(),
         miss,
         lost,
         left: clock.left(),
@@ -191,7 +212,8 @@ export const createNoiTu: Factory = (seats, host) => {
       if (result || pid !== order[turn]) return "pass";
       // Anything else than two syllables is ordinary talk.
       if (syllables(text).length !== 2) return "pass";
-      const v = judge(text, word, used);
+      const safe = safeLeft() > 0;
+      const v = judge(text, word, used, safe);
       if (!v.ok) {
         miss = { text, why: v.why };
         host.update();
@@ -204,7 +226,11 @@ export const createNoiTu: Factory = (seats, host) => {
       linked[pid]++;
       lost = null;
       pass();
-      if (v.dead) {
+      if (v.dead && safe) {
+        // Only dead ends were left: nobody is knocked, the next player gets a fresh word.
+        host.say(`"${v.word}" là từ cụt nhưng chưa tới lúc hạ người, đổi từ mới cho ${name(order[turn])}.`);
+        give();
+      } else if (v.dead) {
         host.say(`${name(pid)} ra từ cụt "${v.word}": không còn từ nào nối tiếp được.`, "good");
         lose(order[turn], "bị hạ bằng từ cụt", { id: order[turn], hint: null, dead: v.word });
       }

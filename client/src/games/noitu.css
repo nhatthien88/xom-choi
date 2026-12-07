@@ -35,3 +35,4 @@
   .noitu-players { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 }
 .noitu-over { display: grid; justify-content: center; }
+.noitu-rule { font-size: 13px; margin: 0; }

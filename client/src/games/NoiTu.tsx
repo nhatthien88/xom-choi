@@ -76,6 +76,9 @@ export function NoiTu({ view, room, me }: GameProps<NoiTuView>) {
               {nameOf(room, view.turn)} đang tìm từ bắt đầu bằng <b className="noitu-need">{view.need}</b>
             </p>
           )}
+          <p className="noitu-rule muted center">
+            {view.safeLeft > 0 ? <>Còn <b>{view.safeLeft}</b> từ nữa mới được dùng từ cụt</> : <>Đã được dùng từ cụt để hạ người kế tiếp</>}
+          </p>
           {view.miss && <p className="noitu-miss" role="status">{view.miss.why}</p>}
           {!view.miss && view.lost && (
             <p className="noitu-lost">
@@ -110,7 +113,7 @@ export function NoiTu({ view, room, me }: GameProps<NoiTuView>) {
       </ul>
 
       <p className="muted center">
-        Gõ từ ghép hai tiếng vào ô trên hoặc khung chat. Tiếng đầu phải là tiếng cuối của từ trước, có đủ dấu, không dùng lại từ cũ. Hết giờ mất một mạng, hết mạng thì bị loại.
+        Gõ từ ghép hai tiếng vào ô trên hoặc khung chat. Tiếng đầu phải là tiếng cuối của từ trước, có đủ dấu, không dùng lại từ cũ. Hết giờ mất một mạng, hết mạng thì bị loại. Từ cụt (không còn từ nào nối tiếp được) hạ ngay người kế tiếp, nhưng chỉ được dùng sau 3 vòng nối đầu tiên.
       </p>
     </div>
   );

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { C2S, RoomInfo, S2C } from "../shared/protocol.ts";
-import { answers, isWord, judge, NOITU_TURN_MS, type NoiTuView, syllables } from "../server/games/noitu.ts";
+import { answers, isWord, judge, NOITU_SAFE_ROUNDS, NOITU_TURN_MS, type NoiTuView, syllables } from "../server/games/noitu.ts";
 import { AWAY_MS } from "../server/games/types.ts";
 import { Lobby } from "../server/rooms.ts";
 
@@ -76,6 +76,20 @@ describe("nối từ words", () => {
     expect(judge("cái bàn", "bà con", none)).toMatchObject({ ok: false, why: expect.stringMatching(/bắt đầu bằng tiếng "con"/) });
     expect(judge("con xyz", "bà con", none)).toMatchObject({ ok: false, why: expect.stringMatching(/không có trong từ điển/) });
     expect(judge("con cái", "bà con", new Set([syllables("con cái").join(" ")]))).toMatchObject({ ok: false, why: expect.stringMatching(/đã được dùng/) });
+  });
+
+  it("refuses a dead-end word in the first rounds unless only dead ends are left", () => {
+    const none = new Set<string>();
+    const dead = answers("bà con").find((w) => answers(w).length === 0)!;
+    expect(dead).toBeDefined();
+    expect(judge(dead, "bà con", none)).toMatchObject({ ok: true, dead: true });
+    expect(judge(dead, "bà con", none, true)).toMatchObject({ ok: false, why: expect.stringMatching(/Chưa được dùng từ cụt/) });
+    expect(answers("ai mượn")).toEqual(["mượn cớ"]);
+    expect(judge("mượn cớ", "ai mượn", none, true)).toMatchObject({ ok: true, dead: true });
+    // The hint given on time out is never a dead end while another word works.
+    const hint = answers("bài viết")[0];
+    expect(answers(hint).length).toBeGreaterThan(0);
+    expect(judge(hint, "bài viết", none, true)).toMatchObject({ ok: true, dead: false });
   });
 
   it("offers answers that are words and continue the chain, the ones that can be continued first", () => {
@@ -164,7 +178,7 @@ describe("nối từ games", () => {
     const { bots, host, next, current } = table(3);
     for (let i = 0; i < 300; i++) {
       const dead = answers(host.view.word).find((w) => answers(w).length === 0);
-      if (!dead) {
+      if (!dead || host.view.safeLeft > 0) {
         current().say(next());
         vi.advanceTimersByTime(1000);
         continue;
@@ -186,6 +200,32 @@ describe("nối từ games", () => {
       return;
     }
     throw new Error("no dead-end word within 300 turns");
+  });
+
+  it("does not let a dead-end word knock anyone in the first rounds", () => {
+    const { host, next, current } = table(3);
+    expect(host.view.safeLeft).toBe(NOITU_SAFE_ROUNDS * 3);
+    for (let i = 0; i < 300 && host.view.safeLeft > 0; i++) {
+      const opts = answers(host.view.word);
+      const dead = opts.find((w) => answers(w).length === 0);
+      if (!dead || opts.every((w) => answers(w).length === 0)) {
+        const left = host.view.safeLeft;
+        current().say(next());
+        expect(host.view.safeLeft).toBe(left - 1);
+        vi.advanceTimersByTime(1000);
+        continue;
+      }
+      const me = current();
+      const v = host.view;
+      me.say(dead);
+      expect(host.view.miss!.why).toMatch(/Chưa được dùng từ cụt/);
+      expect(host.view.turn).toBe(me.id);
+      expect(host.view.word).toBe(v.word);
+      expect(host.view.lives).toEqual(v.lives);
+      expect(host.view.safeLeft).toBe(v.safeLeft);
+      return;
+    }
+    throw new Error("no dead-end word during the first rounds");
   });
 
   it("refuses a word that was used earlier in the game", () => {
