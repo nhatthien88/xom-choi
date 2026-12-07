@@ -8,6 +8,7 @@ class Bot {
   room!: RoomInfo;
   view!: NoiTuView;
   chat: string[] = [];
+  errors: string[] = [];
   session: { message(m: C2S): void; close(): void };
   constructor(
     lobby: Lobby,
@@ -20,6 +21,7 @@ class Bot {
     if (m.t === "room") this.room = m.room;
     else if (m.t === "state") this.view = m.view;
     else if (m.t === "chat") this.chat.push(m.msg.text);
+    else if (m.t === "err") this.errors.push(m.msg);
   }
   send(m: C2S) {
     this.session.message(m);
@@ -244,5 +246,16 @@ describe("nối từ games", () => {
     vi.advanceTimersByTime(8 * NOITU_TURN_MS);
     expect(host.room.playing).toBe(false);
     expect(host.view.result).toHaveLength(4);
+  });
+
+  it("does not let a watcher feed words to the players", () => {
+    const { lobby, bots } = table(2);
+    const watcher = new Bot(lobby, "Xem");
+    watcher.send({ t: "join", name: "Xem", token: watcher.token, code: bots[0].room.code });
+    watcher.send({ t: "chat", text: "học sinh" });
+    expect(watcher.errors).toEqual(["Bạn đang xem nên không được gợi ý từ khi ván chưa xong."]);
+    expect(bots[0].chat).not.toContain("học sinh");
+    watcher.send({ t: "chat", text: "hay quá" + " đi" });
+    expect(bots[0].chat).toContain("hay quá đi");
   });
 });

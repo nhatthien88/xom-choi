@@ -286,6 +286,10 @@ describe("room edge cases", () => {
     a.send({ t: "create", name: "An", token: a.token });
     a.session.close();
     const b = join(lobby, "Bình", a.room.code);
+    // A stranger who just found the code does not get the room straight away.
+    expect(b.room.host).toBe(a.id);
+    vi.advanceTimersByTime(61_000);
+    b.send({ t: "chat", text: "có ai không" });
     expect(b.room.host).toBe(b.id);
   });
 
@@ -297,9 +301,35 @@ describe("room edge cases", () => {
     for (let i = 1; i < 8; i++) bots.push(join(lobby, `P${i}`, code));
     expect(join(lobby, "Thừa", code).errors).toEqual(["Phòng đã đủ người."]);
     bots[7].session.close();
+    expect(join(lobby, "Vội", code).errors).toEqual(["Phòng đã đủ người."]);
+    vi.advanceTimersByTime(121_000);
     const late = join(lobby, "Muộn", code);
     expect(late.errors).toEqual([]);
     expect(late.room.players.map((p) => p.name)).not.toContain("P7");
+  });
+
+  it("keeps names apart and drops hidden characters", () => {
+    const lobby = new Lobby();
+    const a = new Bot(lobby, "An");
+    a.send({ t: "create", name: "An", token: a.token });
+    const b = join(lobby, "an", a.room.code);
+    const c = join(lobby, "B\u202eình\u200b", a.room.code);
+    expect(a.room.players.map((p) => p.name)).toEqual(["An", "an 2", "Bình"]);
+    expect(b.errors).toEqual([]);
+    expect(c.errors).toEqual([]);
+  });
+
+  it("does not let a watcher give the drawing away", () => {
+    const { lobby, bots, host } = table(2, "draw");
+    const drawer = bots.find((b) => (b.view as DrawView).choices)!;
+    const word = (drawer.view as DrawView).choices![0];
+    drawer.send({ t: "act", a: { k: "choose", word } });
+    const watcher = join(lobby, "Xem", host.room.code);
+    watcher.send({ t: "chat", text: `là ${word} đó` });
+    watcher.send({ t: "chat", text: "vẽ đẹp ghê" });
+    const guesser = bots.find((b) => b !== drawer)!;
+    expect(guesser.chat.some((t) => t.includes(word))).toBe(false);
+    expect(guesser.chat).toContain("vẽ đẹp ghê");
   });
 
   it("sends the older tab home when the same browser joins twice", () => {

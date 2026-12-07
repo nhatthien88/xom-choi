@@ -46,7 +46,6 @@ export const NIGHT_MS = 30_000;
 export const NIGHT_MIN_MS = 6_000;
 export const DAY_MS = 120_000;
 export const VOTE_MS = 30_000;
-const GRACE_MS = 1_500;
 const WIN_POINTS = 2;
 
 export function rolesFor(n: number): Role[] {
@@ -132,8 +131,9 @@ export const createMaSoi: Factory = (seats, host) => {
     const need = waiting();
     if (need.some((id) => host.online(id))) return;
     let wait = need.length ? AWAY_MS : 0;
-    // A night never ends at once, so its length says little about which roles are still alive.
-    if (phase === "night") wait = Math.max(wait, GRACE_MS, NIGHT_MIN_MS - (Date.now() - started));
+    // A night never ends at once, and waits the same whether or not someone away still has to choose,
+    // so its length says little about which roles are still alive.
+    if (phase === "night") wait = Math.max(AWAY_MS, NIGHT_MIN_MS - (Date.now() - started));
     if (wait === 0) advance();
     else if (clock.left() > wait) clock.set(wait, onTime);
   }
@@ -255,11 +255,16 @@ export const createMaSoi: Factory = (seats, host) => {
         if (a.id !== "" && (!alive.has(a.id) || a.id === pid)) throw new Error("Không bỏ phiếu cho người này được.");
         votes[pid] = a.id;
       } else return;
+      const before = phase;
       hurry();
-      host.update();
+      // A choice in the night goes only to whoever made it (and the pack), so nobody can count them.
+      if (before === "night" && phase === "night" && host.updateFor) {
+        host.updateFor(role.get(pid) === "wolf" ? living().filter((id) => role.get(id) === "wolf") : [pid]);
+      } else host.update();
     },
     chat(pid) {
-      if (role.has(pid) && !alive.has(pid)) throw new Error("Bạn đã bị loại nên không được nói cho tới hết ván.");
+      if (!role.has(pid)) throw new Error("Ván đang chạy, khán giả chỉ được xem.");
+      if (!alive.has(pid)) throw new Error("Bạn đã bị loại nên không được nói cho tới hết ván.");
       if (phase === "night") throw new Error("Đêm rồi, cả làng đang ngủ. Trời sáng mới được nói.");
       return "pass";
     },

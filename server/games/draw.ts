@@ -168,8 +168,10 @@ export const createDraw: Factory = (seats, host) => {
       }
     },
     chat(pid, text) {
-      if (phase !== "draw" || !order.includes(pid)) return "pass";
+      if (phase !== "draw") return "pass";
       const inside = normalize(text, true).includes(normalize(word, true));
+      // Someone watching from a second tab must not give the word away.
+      if (!order.includes(pid)) return inside ? "block" : "pass";
       if (pid === drawer() || guessed.includes(pid)) return inside ? "block" : "pass";
       if (!sameWord(text, word)) return inside ? "block" : "pass";
       guessed.push(pid);
