@@ -231,7 +231,8 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
   useEffect(() => {
     if (meIdx < 0) return;
     const keys = new Set<string>();
-    const typing = () => /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(document.activeElement?.tagName ?? "");
+    const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
+    const onButton = () => document.activeElement?.tagName === "BUTTON";
     const update = () => {
       const n = netRef.current!;
       const dx = (keys.has("right") ? 1 : 0) - (keys.has("left") ? 1 : 0);
@@ -248,7 +249,7 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
         e.preventDefault();
         keys.add(k);
         update();
-      } else if (e.code === "Space" && viewRef.current.phase !== "over") {
+      } else if (e.code === "Space" && !onButton() && viewRef.current.phase !== "over") {
         e.preventDefault();
         if (!e.repeat) netRef.current!.dashWant = true;
       }
