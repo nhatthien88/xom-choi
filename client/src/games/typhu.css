@@ -78,7 +78,7 @@
 @keyframes typhu-float { 0% { transform: translateY(6px); opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(-18px); opacity: 0; } }
 
 /* Middle of the board */
-.typhu-mid { position: absolute; inset: 16.5% 15.5% 15.5%; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; overflow: hidden; padding: 4px 0; }
+.typhu-mid { position: absolute; inset: 16.5% 15.5% 15.5%; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; overflow: hidden auto; scrollbar-width: none; padding: 4px 0; }
 .typhu-head { display: grid; justify-items: center; gap: 6px; flex: none; }
 .typhu-title { font-size: 28px; font-weight: 800; letter-spacing: -1px; }
 .typhu-dice { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
@@ -102,7 +102,7 @@
 .typhu-log li + li { margin-top: 2px; }
 .typhu-log li:first-child { color: var(--ink); font-weight: 700; }
 .typhu-logbelow { display: none; }
-.typhu-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; flex: none; }
+.typhu-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; flex: none; position: sticky; bottom: 0; }
 
 /* Deed */
 .typhu-deedwrap { position: absolute; inset: 12.5%; display: grid; place-items: center; z-index: 2; cursor: pointer; }
