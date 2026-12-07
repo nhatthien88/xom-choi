@@ -132,7 +132,8 @@ process.on("uncaughtException", (e) => console.error("uncaughtException", e));
 process.on("unhandledRejection", (e) => console.error("unhandledRejection", e));
 
 // A server that cannot listen (port taken) must exit with an error, not idle as if all is well.
-server.on("error", (e) => {
+// `ws` passes the HTTP server's errors on to its own "error" event.
+wss.on("error", (e) => {
   console.error(e);
   process.exit(1);
 });
