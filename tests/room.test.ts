@@ -332,9 +332,11 @@ describe("room edge cases", () => {
     const watcher = join(lobby, "Xem", host.room.code);
     watcher.send({ t: "chat", text: `là ${word} đó` });
     watcher.send({ t: "chat", text: "vẽ đẹp ghê" });
+    watcher.send({ t: "chat", text: `${word}xyz hả` });
     const guesser = bots.find((b) => b !== drawer)!;
-    expect(guesser.chat.some((t) => t.includes(word))).toBe(false);
+    expect(guesser.chat).not.toContain(`là ${word} đó`);
     expect(guesser.chat).toContain("vẽ đẹp ghê");
+    expect(guesser.chat).toContain(`${word}xyz hả`);
   });
 
   it("sends the older tab home when the same browser joins twice", () => {

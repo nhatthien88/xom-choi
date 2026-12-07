@@ -17,6 +17,10 @@ export function normalize(s: string, stripMarks = false): string {
   return t;
 }
 
+/** Whole words only, so "cái ông" does not count as saying "cái ô". */
+const words = (s: string) => ` ${normalize(s, true).split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ")} `;
+const mentions = (text: string, word: string) => words(text).includes(words(word));
+
 export const sameWord = (guess: string, word: string) =>
   normalize(guess) === normalize(word) || normalize(guess, true) === normalize(word, true);
 
@@ -169,7 +173,7 @@ export const createDraw: Factory = (seats, host) => {
     },
     chat(pid, text) {
       if (phase !== "draw") return "pass";
-      const inside = normalize(text, true).includes(normalize(word, true));
+      const inside = mentions(text, word);
       // Someone watching from a second tab must not give the word away.
       if (!order.includes(pid)) return inside ? "block" : "pass";
       if (pid === drawer() || guessed.includes(pid)) return inside ? "block" : "pass";
