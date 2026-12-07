@@ -9,6 +9,8 @@ export interface Seat {
 export interface Host {
   /** Send every player their current view. */
   update(): void;
+  /** Send only these players their current view, so the others cannot tell anything happened. */
+  updateFor?(ids: string[]): void;
   emit(e: unknown, target?: { only?: string; except?: string }): void;
   say(text: string, kind?: "sys" | "good"): void;
   online(id: string): boolean;

@@ -286,7 +286,14 @@ describe("room edge cases", () => {
     a.send({ t: "create", name: "An", token: a.token });
     a.session.close();
     const b = join(lobby, "Bình", a.room.code);
-    expect(b.room.host).toBe(b.id);
+    // A stranger who just found the code does not get the room straight away.
+    expect(b.room.host).toBe(a.id);
+    b.session.close();
+    const again = join(lobby, "Bình", a.room.code, b.token);
+    expect(again.room.host).toBe(a.id);
+    vi.advanceTimersByTime(61_000);
+    again.send({ t: "chat", text: "có ai không" });
+    expect(again.room.host).toBe(again.id);
   });
 
   it("lets a newcomer take the place of someone who went away from a full lobby", () => {
@@ -297,9 +304,39 @@ describe("room edge cases", () => {
     for (let i = 1; i < 8; i++) bots.push(join(lobby, `P${i}`, code));
     expect(join(lobby, "Thừa", code).errors).toEqual(["Phòng đã đủ người."]);
     bots[7].session.close();
+    expect(join(lobby, "Vội", code).errors).toEqual(["Phòng đã đủ người."]);
+    vi.advanceTimersByTime(121_000);
     const late = join(lobby, "Muộn", code);
     expect(late.errors).toEqual([]);
     expect(late.room.players.map((p) => p.name)).not.toContain("P7");
+  });
+
+  it("keeps names apart and drops hidden characters", () => {
+    const lobby = new Lobby();
+    const a = new Bot(lobby, "An");
+    a.send({ t: "create", name: "An", token: a.token });
+    const b = join(lobby, "an", a.room.code);
+    const c = join(lobby, "B\u202eình\u200b", a.room.code);
+    const d = join(lobby, "Bi\u200d\u0300nh", a.room.code);
+    expect(a.room.players.map((p) => p.name)).toEqual(["An", "an 2", "Bình", "Bình 2"]);
+    expect(d.errors).toEqual([]);
+    expect(b.errors).toEqual([]);
+    expect(c.errors).toEqual([]);
+  });
+
+  it("does not let a watcher give the drawing away", () => {
+    const { lobby, bots, host } = table(2, "draw");
+    const drawer = bots.find((b) => (b.view as DrawView).choices)!;
+    const word = (drawer.view as DrawView).choices![0];
+    drawer.send({ t: "act", a: { k: "choose", word } });
+    const watcher = join(lobby, "Xem", host.room.code);
+    watcher.send({ t: "chat", text: `là ${word} đó` });
+    watcher.send({ t: "chat", text: "vẽ đẹp ghê" });
+    watcher.send({ t: "chat", text: `${word}xyz hả` });
+    const guesser = bots.find((b) => b !== drawer)!;
+    expect(guesser.chat).not.toContain(`là ${word} đó`);
+    expect(guesser.chat).toContain("vẽ đẹp ghê");
+    expect(guesser.chat).toContain(`${word}xyz hả`);
   });
 
   it("sends the older tab home when the same browser joins twice", () => {

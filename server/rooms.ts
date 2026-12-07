@@ -20,10 +20,17 @@ interface Player {
   actsAt: number;
   /** Chat from before this id was said before the player came in. */
   since: number;
+  /** When the player's connection went away. */
+  awaySince: number;
+  joinedAt: number;
 }
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const EMPTY_ROOM_MS = 5 * 60_000;
+/** A newcomer may take the place of someone away this long from a full room. */
+const AWAY_EVICT_MS = 2 * 60_000;
+/** A newcomer runs the room only once its host has been away this long. */
+const HOST_TAKEOVER_MS = 60_000;
 const HISTORY = 50;
 const MAX_ROOMS = 2000;
 const CREATES_PER_MIN = 10;
@@ -38,7 +45,15 @@ const ACTS_PER_SEC = 40;
 export const secureRandom = () => randomInt(2 ** 48 - 1) / (2 ** 48 - 1);
 
 const str = (s: unknown) => (typeof s === "string" ? s : "");
-const cleanName = (s: unknown) => str(s).replace(/\s+/g, " ").trim().slice(0, 16);
+// Control, invisible and direction-changing characters let one name pass for another.
+const cleanName = (s: unknown) =>
+  str(s)
+    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u115F\u1160\u3164\uFFA0]/gu, "")
+    .normalize("NFC")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 16);
+const nameKey = (s: string) => s.toLocaleLowerCase("vi");
 
 export class Room {
   players: Player[] = [];
@@ -67,7 +82,7 @@ export class Room {
     let p = this.players.find((x) => x.token === token);
     if (!p && this.players.length >= MAX_ROOM) {
       // Someone who went away and is not in the running round gives up the place.
-      const away = this.players.find((x) => !x.conn && !(this.playing && this.seats.includes(x.id)));
+      const away = this.players.find((x) => !x.conn && Date.now() - x.awaySince >= AWAY_EVICT_MS && !(this.playing && this.seats.includes(x.id)));
       if (!away) return "Phòng đã đủ người.";
       this.players = this.players.filter((x) => x !== away);
     }
@@ -78,14 +93,15 @@ export class Room {
       p.conn?.send({ t: "left" });
       p.conn?.close();
       p.conn = conn;
-      if (name) p.name = name;
+      if (name) p.name = this.uniqueName(name, p);
     } else {
-      p = { id: randomBytes(6).toString("hex"), token, name, score: 0, conn, chatTimes: [], acts: ACT_BURST, actsAt: Date.now(), since: this.chatSeq };
+      name = this.uniqueName(name);
+      p = { id: randomBytes(6).toString("hex"), token, name, score: 0, conn, chatTimes: [], acts: ACT_BURST, actsAt: Date.now(), since: this.chatSeq, awaySince: 0, joinedAt: Date.now() };
       this.players.push(p);
       if (!this.hostId) this.hostId = p.id;
       this.say(`${p.name} vào phòng.`);
     }
-    if (!this.find(this.hostId)?.conn) this.hostId = p.id;
+    this.claimHost(p);
     if (this.reaper) clearTimeout(this.reaper);
     this.reaper = null;
     this.sendRoom();
@@ -94,10 +110,29 @@ export class Room {
     return p;
   }
 
+  private uniqueName(name: string, self?: Player) {
+    const taken = new Set(this.players.filter((x) => x !== self).map((x) => nameKey(x.name)));
+    if (!taken.has(nameKey(name))) return name;
+    for (let i = 2; ; i++) {
+      const n = `${name.slice(0, 13)} ${i}`;
+      if (!taken.has(nameKey(n))) return n;
+    }
+  }
+
+  /** Someone who was here before the host left gets the room at once; anyone else only after a while. */
+  private claimHost(p: Player) {
+    const h = this.find(this.hostId);
+    if (h?.conn || h === p) return false;
+    if (h && p.joinedAt >= h.awaySince && Date.now() - h.awaySince < HOST_TAKEOVER_MS) return false;
+    this.hostId = p.id;
+    return true;
+  }
+
   /** The socket closed. The player stays listed as away and can come back with the same token. */
   drop(p: Player, conn: Conn) {
     if (p.conn !== conn) return;
     p.conn = null;
+    p.awaySince = Date.now();
     if (this.seats.includes(p.id) && this.playing) {
       this.say(`${p.name} mất kết nối.`);
       this.game?.presence?.();
@@ -108,6 +143,7 @@ export class Room {
   leave(p: Player) {
     p.conn?.send({ t: "left" });
     p.conn = null;
+    p.awaySince = Date.now();
     if (this.playing && this.seats.includes(p.id)) this.game?.presence?.();
     else this.remove(p);
     this.afterGone(p);
@@ -133,6 +169,10 @@ export class Room {
   }
 
   handle(p: Player, m: C2S) {
+    if (this.claimHost(p)) {
+      this.sendRoom();
+      this.sendState();
+    }
     try {
       this.dispatch(p, m);
     } catch (e) {
@@ -188,6 +228,10 @@ export class Room {
       ready.map((x) => ({ id: x.id, name: x.name })),
       {
         update: () => this.sendState(),
+        updateFor: (ids) => {
+          if (!this.game) return;
+          for (const x of this.players) if (ids.includes(x.id)) x.conn?.send({ t: "state", game: this.gameId, view: this.game.view(x.id) });
+        },
         emit: (e, target) => {
           const m: S2C = { t: "ev", e };
           for (const x of this.players) {
