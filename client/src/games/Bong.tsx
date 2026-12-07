@@ -8,6 +8,7 @@ import { SKIN_ART } from "./bom-art.ts";
 import { BALL, FX, PITCH_ART, PLAYER_ART, TEAM_ART } from "./bong-art.ts";
 import { BongNet, type Pose } from "./bong-net.ts";
 import "./bong.css";
+import { bgScale, img, renderDpr } from "./sprite.ts";
 
 export function BongIcon() {
   return (
@@ -22,16 +23,6 @@ export function BongIcon() {
 const TEAMS: TeamId[] = ["do", "xanh"];
 const PITCH_SHORT = { co: "Cỏ ban ngày", dem: "Đêm đèn pha", cat: "Cát bãi biển" } as const;
 
-const imgs = new Map<string, HTMLImageElement>();
-function img(src: string): HTMLImageElement | null {
-  let i = imgs.get(src);
-  if (!i) {
-    i = new Image();
-    i.src = src;
-    imgs.set(src, i);
-  }
-  return i.complete && i.naturalWidth > 0 ? i : null;
-}
 
 function preload(view: BongView) {
   const a = PITCH_ART[view.pitch];
@@ -468,7 +459,7 @@ function BongPlay({ view, room, me }: GameProps<BongView>) {
       const snap = n.latest();
       if (!snap) return;
       const ctx = cv.getContext("2d")!;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = renderDpr();
       const cw = cv.clientWidth;
       const ch = cv.clientHeight;
       if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) {
@@ -527,7 +518,7 @@ function BongPlay({ view, room, me }: GameProps<BongView>) {
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (cw / 2 - cam.x * scale + sx), dpr * (ch / 2 - cam.y * scale + sy));
 
       // Sân và lưới sau.
-      const bg = img(art.bg);
+      const bg = img(art.bg, bgScale(scale * dpr));
       if (bg) ctx.drawImage(bg, 0, 0, WORLD_W, WORLD_H);
       else drawPitchFallback(ctx);
       const goalLayer = (src: string) => {
