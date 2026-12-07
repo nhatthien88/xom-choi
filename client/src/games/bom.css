@@ -59,7 +59,7 @@
 .bom-dash.ready { animation: bom-ready 1s ease-in-out infinite alternate; }
 .bom-dash:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
 @keyframes bom-ready { from { filter: brightness(1); } to { filter: brightness(1.15); } }
-.bom-fs { position: absolute; left: 8px; top: 8px; z-index: 12; width: 32px; height: 32px; border-radius: 10px; border: 2px solid var(--line); background: var(--paper); font-size: 16px; line-height: 1; }
+.bom-fs { position: absolute; left: 8px; top: 8px; z-index: 12; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 10px; border: 2px solid var(--line); background: var(--paper); color: var(--ink, #1f1a2e); }
 
 .bom-rotate { display: none; }
 @media (max-width: 640px) and (orientation: portrait) {
@@ -94,8 +94,8 @@
   body.bom-active .layout:not(.chat-min) .chat form input { padding: 4px 7px; font-size: 12px; }
   body.bom-active .layout:not(.chat-min) .chat form .btn { padding: 4px 9px; font-size: 12px; }
   /* Nút chat nằm bên phải, dưới minimap, tránh nút Lướt. */
-  body.bom-active .chat-toggle.fab { display: flex; position: fixed; right: 8px; top: 44px; bottom: auto; z-index: 35; width: 36px; height: 36px; padding: 0; justify-content: center; align-items: center; border-radius: 50%; color: #fff; background: var(--red); border: 2px solid var(--line); box-shadow: 0 2px 0 var(--line); }
-  body.bom-play-active .chat-toggle.fab { top: 128px; width: 32px; height: 32px; }
+  body.bom-active .chat-toggle.fab { display: flex; position: fixed; right: 10px; bottom: 10px; top: auto; z-index: 35; width: 36px; height: 36px; padding: 0; justify-content: center; align-items: center; border-radius: 50%; color: #fff; background: var(--red); border: 2px solid var(--line); box-shadow: 0 2px 0 var(--line); }
+  body.bom-play-active .chat-toggle.fab { top: 128px; bottom: auto; right: 8px; width: 32px; height: 32px; }
   body.bom-play-active .chat-toggle.fab svg { width: 17px; height: 17px; }
   body.bom-active .stage { padding: 6px 10px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   body.bom-play-active .stage { padding: 0; overflow: hidden; }

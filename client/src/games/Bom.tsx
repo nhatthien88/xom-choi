@@ -257,11 +257,11 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
 
   // Joystick ảo.
   const stick = useRef<{ id: number; x: number; y: number } | null>(null);
-  const setKnob = (dx: number, dy: number, show: boolean, ox = 0, oy = 0) => {
+  const setKnob = (dx: number, dy: number, show: boolean, ox?: number, oy?: number) => {
     const b = baseRef.current;
     const k = knobRef.current;
     if (!b || !k) return;
-    if (show) {
+    if (ox !== undefined && oy !== undefined) {
       b.style.left = `${ox}px`;
       b.style.top = `${oy}px`;
     }
@@ -342,10 +342,12 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
       });
 
       // Camera.
-      const fit = Math.min(cw / WORLD_W, ch / WORLD_H);
+      // Chừa một khoảng phía trên để đầu nhân vật ở sát biên trên không bị cắt.
+      const TOP = 60;
+      const fit = Math.min(cw / WORLD_W, ch / (WORLD_H + TOP));
       let scale = fit;
       let cx = WORLD_W / 2;
-      let cy = WORLD_H / 2;
+      let cy = (WORLD_H - TOP) / 2;
       const zoomed = compactRef.current;
       if (zoomed) {
         scale = Math.max(fit, ch / 560);
@@ -357,7 +359,7 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
         const hw = cw / scale / 2;
         const hh = ch / scale / 2;
         cx = hw * 2 >= WORLD_W ? WORLD_W / 2 : Math.max(hw - 20, Math.min(WORLD_W - hw + 20, cx));
-        cy = hh * 2 >= WORLD_H ? WORLD_H / 2 : Math.max(hh - 20, Math.min(WORLD_H - hh + 20, cy));
+        cy = hh * 2 >= WORLD_H + TOP ? (WORLD_H - TOP) / 2 : Math.max(hh - TOP - 40, Math.min(WORLD_H - hh + 20, cy));
       }
       let sx = 0;
       let sy = 0;
@@ -516,9 +518,10 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const hp = poses[snap.h];
       if (hp && snap.h !== n.meIdx && snap.ph === "run") {
-        const [hx, hy] = toScreen(hp.x, hp.y - 50);
+        const [hx, hy] = toScreen(hp.x, hp.y - 40);
         const m = 34;
-        if (hx < 0 || hy < 0 || hx > cw || hy > ch) {
+        const out = 30 * scale;
+        if (hx < -out || hy < -out || hx > cw + out || hy > ch + out) {
           const ax = Math.max(m, Math.min(cw - m, hx));
           const ay = Math.max(m, Math.min(ch - m, hy));
           const ang = Math.atan2(hy - ch / 2, hx - cw / 2);
@@ -616,7 +619,9 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
         )}
         {touch && (
           <button className="bom-fs" title="Toàn màn hình ngang" onClick={() => void landscapeFullscreen()}>
-            ⛶
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </svg>
           </button>
         )}
         {meIdx >= 0 && !meAlive && view.phase !== "over" && <div className="bom-note">Bạn đã bị nổ, đang bay xem tiếp…</div>}
