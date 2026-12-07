@@ -394,7 +394,11 @@ function BongPlay({ view, room, me }: GameProps<BongView>) {
   };
   const onStickDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (stick.current) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Con trỏ đã nhả trước khi kịp bắt.
+    }
     const r = e.currentTarget.getBoundingClientRect();
     stick.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
     setKnob(0, 0, true, e.clientX - r.left, e.clientY - r.top);
@@ -431,7 +435,11 @@ function BongPlay({ view, room, me }: GameProps<BongView>) {
   const hold = (on: (v: boolean) => void) => ({
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
       e.preventDefault();
-      e.currentTarget.setPointerCapture(e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Con trỏ đã nhả trước khi kịp bắt.
+      }
       on(true);
     },
     onPointerUp: () => on(false),
