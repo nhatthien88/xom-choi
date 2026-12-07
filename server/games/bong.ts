@@ -315,8 +315,8 @@ export class BongGame implements Game {
   blocker(): string | null {
     const live = this.seats.filter((x) => this.host.online(x.id));
     if (live.some((x) => !x.team)) return "Chờ mọi người chọn đội (hoặc Ngồi xem).";
-    const n0 = this.seats.filter((x) => x.team === "do").length;
-    const n1 = this.seats.filter((x) => x.team === "xanh").length;
+    const n0 = live.filter((x) => x.team === "do").length;
+    const n1 = live.filter((x) => x.team === "xanh").length;
     if (!n0 || !n1) return "Mỗi đội cần ít nhất 1 người.";
     if (n0 !== n1) return "Hai đội phải bằng người. Phòng lẻ người thì một người chọn Ngồi xem.";
     return null;
@@ -327,7 +327,8 @@ export class BongGame implements Game {
     if (why) throw new Error(why);
     const free = SKIN_IDS.filter((k) => !this.seats.some((x) => x.skin === k));
     for (const s of this.seats) {
-      if (s.team === "do" || s.team === "xanh") {
+      // Người đã rời phòng lúc chuẩn bị thì không xếp vào sân.
+      if ((s.team === "do" || s.team === "xanh") && this.host.online(s.id)) {
         if (!s.skin) s.skin = free.splice(Math.floor(this.host.rng() * free.length), 1)[0];
       } else s.team = "xem";
     }
