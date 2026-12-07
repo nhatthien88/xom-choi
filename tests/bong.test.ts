@@ -15,6 +15,7 @@ import {
   KICK_STRONG,
   newPlayer,
   NO_INPUT,
+  onTarget,
   type PInput,
   PLAYER_R,
   POST_R,
@@ -342,6 +343,10 @@ describe("Bóng đá mini — bàn thắng", () => {
     g.input(a, { kick: false });
     g.step(ticks(300));
     expect(g.game.field[g.idx(a)].shots).toBe(1);
+    // Cú sút đi thẳng vào cột thì không tính trúng đích.
+    const ball = (y: number) => ({ x: 1300, y, vx: 900, vy: 0 });
+    expect(onTarget(ball(500), 0)).toBe(true);
+    expect(onTarget(ball(GOAL_Y0 + POST_R + BALL_R - 2), 0)).toBe(false);
   });
 });
 
@@ -428,6 +433,20 @@ describe("Bóng đá mini — chuẩn bị, input sai, mất kết nối", () =>
     expect(new Set(v.players.map((p) => p.skin)).size).toBe(2);
     // Người ngồi xem không điều khiển được.
     expect(() => g.act("b", { k: "input", dx: 1, dy: 0, seq: 1 })).toThrow();
+    g.dispose();
+  });
+
+  it("người đã rời phòng lúc chuẩn bị không được tính vào đội và không ra sân", () => {
+    const away = new Set(["d"]);
+    const g = setupGame(["a", "b", "c", "d"], (id) => !away.has(id));
+    g.act("a", { k: "team", team: "do" });
+    g.act("b", { k: "team", team: "xanh" });
+    g.act("c", { k: "team", team: "do" });
+    g.act("d", { k: "team", team: "xanh" });
+    expect(() => g.act("a", { k: "begin" })).toThrow(/bằng người/);
+    g.act("c", { k: "team", team: "xem" });
+    g.act("a", { k: "begin" });
+    expect((g.view("a") as BongView).players.map((p) => p.id)).toEqual(["a", "b"]);
     g.dispose();
   });
 

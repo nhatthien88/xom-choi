@@ -502,7 +502,8 @@ export function onTarget(b: BallState, team: 0 | 1): boolean {
   if (team === 0 ? vx <= 0 : vx >= 0) return false;
   const t = (gx - b.x) / vx;
   const y = b.y + b.vy * t;
-  if (y <= GOAL_Y0 + 2 || y >= GOAL_Y1 - 2) return false;
+  // Chạm cột thì không tính trúng đích (bàn thắng vẫn được tính là cú sút riêng).
+  if (y <= GOAL_Y0 + POST_R + BALL_R || y >= GOAL_Y1 - POST_R - BALL_R) return false;
   const dist = Math.hypot(gx - b.x, y - b.y);
   const reach = Math.hypot(b.vx, b.vy) * (TICK_MS / 1000) / (1 - BALL_DAMP);
   return reach >= dist;
