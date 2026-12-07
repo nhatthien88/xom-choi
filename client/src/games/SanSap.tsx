@@ -565,7 +565,7 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
         layerRef.current.textContent = d === undefined ? "Đang xem" : d >= LAYERS ? "Đã rơi" : `Tầng ${Math.min(LAYERS, Math.floor(d) + 1)}/${LAYERS}`;
       }
       if (clockRef.current) {
-        const e = snap.ph === "run" ? snap.e + Math.min(sinceSnap, 200) : 0;
+        const e = snap.ph === "run" ? Math.max(0, snap.e + Math.min(sinceSnap, 200)) : 0;
         clockRef.current.textContent = snap.ph === "run" ? fmt(e) : "0:00";
         clockRef.current.parentElement?.classList.toggle("fast", e >= 60_000);
       }
