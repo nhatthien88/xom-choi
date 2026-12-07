@@ -288,11 +288,22 @@ describe("Sàn sập — nhảy và va chạm", () => {
     g.game.act(b, { k: "input", dx: -1, dy: 0, seq: 1 });
     g.step(5);
     expect(g.P(a).x + g.P(b).x).toBeCloseTo(-160, 0);
+    // Nhảy đáp sát người đứng yên thì người vừa đáp tự lùi ra.
+    g.game.act(b, { k: "input", dx: 0, dy: 0, seq: 2 });
+    g.place({ [a]: [-100, -200], [b]: [0, -200] });
+    Object.assign(g.P(a), { jumpCd: 0, jumpT: 0 });
+    g.game.act(a, { k: "input", dx: 1, dy: 0, jump: true, seq: 3 });
+    for (let t = 0; t < ticks(JUMP_MS) + 1; t++) {
+      g.step(1);
+      g.game.act(a, { k: "input", dx: 0, dy: 0, seq: 4 + t });
+    }
+    expect(g.P(a).jumpT).toBe(0);
+    expect(Math.abs(g.P(b).x)).toBeLessThan(5);
+    expect(Math.hypot(g.P(a).x - g.P(b).x, g.P(a).y - g.P(b).y)).toBeGreaterThan(39);
     // Người ở tầng khác hoặc đang bay không va nhau.
     const c = g.ids[2];
     g.P(c).layer = 1;
-    g.game.act(a, { k: "input", dx: 0, dy: 0, seq: 3 });
-    g.game.act(b, { k: "input", dx: 0, dy: 0, seq: 2 });
+    g.game.act(a, { k: "input", dx: 0, dy: 0, seq: 100 });
     g.place({ [a]: [0, -200], [c]: [0, -200], [b]: [200, -200] });
     g.step(1);
     expect(g.P(c).x).toBeCloseTo(0, 6);

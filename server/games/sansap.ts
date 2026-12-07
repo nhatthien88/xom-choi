@@ -107,6 +107,8 @@ interface P extends MoveState {
   ack: number;
   ackTick: number;
   moving: boolean;
+  /** Bước vừa đáp sau khi nhảy. */
+  landTick: number;
   total: number;
   wins: number;
   last?: number;
@@ -162,6 +164,7 @@ export class SanSapGame implements Game {
       ack: 0,
       ackTick: 0,
       moving: false,
+      landTick: -1,
       total: 0,
       wins: 0,
       placeSum: 0,
@@ -416,11 +419,13 @@ export class SanSapGame implements Game {
       const online = this.host.online(p.id);
       const x0 = p.x;
       const y0 = p.y;
+      const air = p.jumpT > 0;
       stepMove(p, { dx: online ? p.dx : 0, dy: online ? p.dy : 0, jump: online && p.jumpReq }, TICK_MS);
       p.jumpReq = false;
       p.moving = Math.hypot(p.x - x0, p.y - y0) > 0.5;
+      if (air && p.jumpT <= 0) p.landTick = this.tick;
     }
-    // Va nhau (cùng tầng, cùng chạm đất): tách nhau ra. Người lao vào tự chịu phần lớn, người đứng yên chỉ bị đẩy nhẹ.
+    // Va nhau (cùng tầng, cùng chạm đất): tách nhau ra. Người lao vào hoặc vừa đáp đè lên tự chịu phần lớn, người đứng yên chỉ bị đẩy nhẹ.
     const act = this.players.filter((p) => p.alive && p.fallT <= 0 && p.jumpT <= 0);
     const dir = (p: P) => (p.moving && this.host.online(p.id) ? [p.dx, p.dy] : [0, 0]);
     for (let pass = 0; pass < 2; pass++) {
@@ -442,8 +447,8 @@ export class SanSapGame implements Game {
           const ny = dy / d;
           const [ax, ay] = dir(a);
           const [bx, by] = dir(b);
-          const wa = PUSH_SHARE + Math.max(0, ax * nx + ay * ny);
-          const wb = PUSH_SHARE + Math.max(0, -(bx * nx + by * ny));
+          const wa = PUSH_SHARE + Math.max(0, ax * nx + ay * ny) + (a.landTick === this.tick ? 2 : 0);
+          const wb = PUSH_SHARE + Math.max(0, -(bx * nx + by * ny)) + (b.landTick === this.tick ? 2 : 0);
           const over = min - d;
           const ka = (over * wa) / (wa + wb);
           const kb = over - ka;
