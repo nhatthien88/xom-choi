@@ -12,9 +12,10 @@ import { NoiTu } from "./games/NoiTu.tsx";
 import { VeChung } from "./games/VeChung.tsx";
 import { NuoiThu } from "./games/NuoiThu.tsx";
 import { DuaThu } from "./games/DuaThu.tsx";
+import { Bom } from "./games/Bom.tsx";
 import { net, useNet } from "./net.ts";
 
-const BOARDS: Record<GameId, React.ComponentType<GameProps<any>>> = { draw: Draw, tienlen: TienLen, cangua: CaNgua, gianhdat: GianhDat, typhu: TyPhu, masoi: MaSoi, baucua: BauCua, noitu: NoiTu, vechung: VeChung, nuoithu: NuoiThu, duathu: DuaThu };
+const BOARDS: Record<GameId, React.ComponentType<GameProps<any>>> = { draw: Draw, tienlen: TienLen, cangua: CaNgua, gianhdat: GianhDat, typhu: TyPhu, masoi: MaSoi, baucua: BauCua, noitu: NoiTu, vechung: VeChung, nuoithu: NuoiThu, duathu: DuaThu, bom: Bom };
 
 export function App() {
   const s = useNet();
@@ -86,15 +87,38 @@ function Home({ busy }: { busy: boolean }) {
   );
 }
 
+const LANDSCAPE_GAMES = new Set<GameId>(["bom"]);
+
+function isCompactViewport() {
+  return window.innerHeight <= 500 || !!window.matchMedia?.("(pointer: coarse)").matches;
+}
+
 function RoomScreen() {
   const s = useNet();
   const room = s.room!;
   const me = room.you;
   const Board = s.game && s.view ? BOARDS[s.game] : null;
   const [copied, setCopied] = useState(false);
-  const [chatOpen, setChatOpen] = useState(() => localStorage.getItem("xc-chat") !== "0");
+  // Trò chơi màn ngang trên điện thoại: chat mặc định thu gọn, người chơi tự mở thì giữ mở.
+  const landscape = !!s.game && LANDSCAPE_GAMES.has(s.game);
+  const chatToggled = useRef(false);
+  const [chatOpen, setChatOpen] = useState(() => (landscape && isCompactViewport() ? false : localStorage.getItem("xc-chat") !== "0"));
+  useEffect(() => {
+    if (!landscape) {
+      chatToggled.current = false;
+      setChatOpen(localStorage.getItem("xc-chat") !== "0");
+      return;
+    }
+    const collapse = () => {
+      if (!chatToggled.current && isCompactViewport()) setChatOpen(false);
+    };
+    collapse();
+    window.addEventListener("resize", collapse);
+    return () => window.removeEventListener("resize", collapse);
+  }, [landscape]);
   const toggleChat = () => {
-    localStorage.setItem("xc-chat", chatOpen ? "0" : "1");
+    if (landscape && isCompactViewport()) chatToggled.current = true;
+    else localStorage.setItem("xc-chat", chatOpen ? "0" : "1");
     setChatOpen(!chatOpen);
   };
   const copy = async () => {

@@ -80,10 +80,10 @@ export class BomNet {
   private reconcile(s: BomSnap) {
     const e = s.p[this.meIdx];
     if (!e) return;
-    const [x, y, face, flags, dashCd, boost, ack, n, dashT] = e;
+    const [x, y, face, flags, dashCd, boost, ack, n, dashT, dashX, dashY] = e;
     // Vào lại giữa ván: tiếp tục đánh số từ chỗ server đã nhận.
     if (this.seq < ack) this.seq = ack;
-    const server: MoveState = { x, y, face: face < 0 ? -1 : 1, dashT: dashT ?? 0, dashX: 0, dashY: 0, dashCd, boost };
+    const server: MoveState = { x, y, face: face < 0 ? -1 : 1, dashT: dashT ?? 0, dashX: dashX ?? 0, dashY: dashY ?? 0, dashCd, boost };
     if (!this.pred || s.ph !== "run" || !(flags & F_ALIVE)) return this.reset(server);
     for (const k of [...this.seqStart.keys()]) if (k < ack) this.seqStart.delete(k);
     let j: number;
@@ -97,8 +97,7 @@ export class BomNet {
     }
     const first = this.hist[0]?.lt ?? this.lt + 1;
     if (j < first - 1 || j > this.lt) return this.reset(server);
-    const ref = j >= first ? this.hist[j - first].s : null;
-    const st: MoveState = { ...server, dashX: ref?.dashX ?? 0, dashY: ref?.dashY ?? 0 };
+    const st: MoveState = { ...server };
     const holder = s.h === this.meIdx;
     for (let k = j + 1; k <= this.lt; k++) {
       const h = this.hist[k - first];

@@ -28,12 +28,14 @@ export const NO_TAG_MS = 500;
 /** Người vừa nhận bom không chuyền ngược lại cho người vừa chuyền trong khoảng này. */
 export const NO_BACK_MS = 1000;
 export const SNAP_EVERY = 2;
+/** Người vừa nhận bom bị bật ra theo hướng ngược người chuyền trong chừng này (tốc độ lướt). */
+export const KNOCK_MS = 120;
 /** Sau khi dừng lâu (máy chủ bận), chỉ bù tối đa chừng này bước. */
 const MAX_CATCHUP = 5;
 
 /**
  * Snapshot nhẹ gửi qua `host.emit` khoảng 15 lần/giây.
- * `p[i]` theo thứ tự người ngồi: [x, y, hướng, cờ, hồi lướt ms, giày ms, seq đã nhận, số bước đã chạy với seq đó, lướt còn lại ms].
+ * `p[i]` theo thứ tự người ngồi: [x, y, hướng, cờ, hồi lướt ms, giày ms, seq đã nhận, số bước đã chạy với seq đó, lướt còn lại ms, hướng lướt x, hướng lướt y].
  * Cờ: 1 còn sống, 2 đang chạy, 4 đang lướt, 8 còn kết nối.
  */
 export interface BomSnap {
@@ -203,6 +205,8 @@ export class BomGame implements Game {
         p.ack,
         this.tick - p.ackTick,
         Math.round(p.dashT),
+        Math.round(p.dashX * 1000) / 1000,
+        Math.round(p.dashY * 1000) / 1000,
       ]),
       s: this.shoes.map(([x, y]) => [x, y]),
     };
@@ -388,7 +392,19 @@ export class BomGame implements Game {
         this.holder = best;
         this.holdSince = now;
         this.fuse = this.fuseMax();
-        this.host.emit({ k: "pass", from: h.id, to: this.players[best].id });
+        // Đẩy người nhận bom bật ra một đoạn, để hai người không dính nhau chuyền qua lại mãi.
+        const q = this.players[best];
+        let ax = q.x - h.x;
+        let ay = q.y - h.y;
+        let l = Math.hypot(ax, ay);
+        if (l < 1) {
+          const ang = this.host.rng() * Math.PI * 2;
+          [ax, ay, l] = [Math.cos(ang), Math.sin(ang), 1];
+        }
+        q.dashX = ax / l;
+        q.dashY = ay / l;
+        q.dashT = KNOCK_MS;
+        this.host.emit({ k: "pass", from: h.id, to: q.id });
         return;
       }
     }

@@ -26,7 +26,10 @@ export const DASH_SPEED = 900;
 export const DASH_MS = 170;
 export const DASH_CD = 4000;
 
-/** Chướng ngại vật: hình tròn khi có `r`, còn lại là hình chữ nhật `w`×`h` có tâm ở (x, y). Đây là phần chân, chỗ va chạm. */
+/**
+ * Chướng ngại vật: hình tròn khi có `r`, còn lại là hình chữ nhật `w`×`h` có tâm ở (x, y). Đây là phần chân, chỗ va chạm.
+ * Sprite vẽ theo `MAP_ART.propSize`: tâm ngang trùng x, đáy sprite trùng mép dưới vùng va chạm (`footBottom`).
+ */
 export interface Obstacle {
   kind: string;
   x: number;
@@ -36,6 +39,10 @@ export interface Obstacle {
   h?: number;
 }
 
+export function footBottom(o: Obstacle) {
+  return o.y + (o.r ?? (o.h ?? 0) / 2);
+}
+
 export interface BomMap {
   name: string;
   obstacles: Obstacle[];
@@ -43,6 +50,8 @@ export interface BomMap {
   spawns: [number, number][];
   /** Chỗ giày có thể hiện ra. */
   shoeSpots: [number, number][];
+  /** Mép trên đi được (dưới đó là biển...). */
+  minY?: number;
 }
 
 const c = (kind: string, x: number, y: number, r: number): Obstacle => ({ kind, x, y, r });
@@ -52,19 +61,19 @@ export const BOM_MAPS: Record<MapId, BomMap> = {
   santruong: {
     name: "Sân trường",
     obstacles: [
-      c("flagpole", 800, 450, 18),
+      c("flagpole", 800, 450, 22),
       c("tree", 260, 190, 36),
       c("tree", 1340, 190, 36),
       c("tree", 260, 720, 36),
       c("tree", 1340, 720, 36),
-      c("tree", 620, 680, 34),
-      c("tree", 980, 230, 34),
-      b("bench", 800, 205, 150, 34),
-      b("bench", 800, 700, 150, 34),
-      b("bench", 140, 450, 34, 130),
-      b("bench", 1460, 450, 34, 130),
-      b("flowerbed", 520, 420, 96, 140),
-      b("flowerbed", 1080, 480, 96, 140),
+      c("tree", 620, 690, 36),
+      c("tree", 980, 230, 36),
+      b("bench", 800, 205, 136, 40),
+      b("bench", 800, 700, 136, 40),
+      b("bench", 150, 450, 136, 40),
+      b("bench", 1450, 450, 136, 40),
+      b("flowerbed", 520, 400, 160, 64),
+      b("flowerbed", 1080, 500, 160, 64),
     ],
     spawns: [
       [330, 450],
@@ -76,31 +85,31 @@ export const BOM_MAPS: Record<MapId, BomMap> = {
     shoeSpots: [
       [800, 330],
       [800, 580],
-      [420, 600],
-      [1180, 300],
-      [1150, 760],
+      [420, 590],
+      [1180, 310],
+      [1150, 790],
       [450, 110],
-      [1250, 600],
+      [1250, 610],
     ],
   },
   chotet: {
     name: "Chợ Tết",
     obstacles: [
-      b("stall", 380, 240, 180, 76),
-      b("stall", 1220, 240, 180, 76),
-      b("stall", 380, 660, 180, 76),
-      b("stall", 1220, 660, 180, 76),
-      b("stall", 800, 450, 200, 80),
+      b("stall", 380, 240, 216, 80),
+      b("stall", 1220, 240, 216, 80),
+      b("stall", 380, 660, 216, 80),
+      b("stall", 1220, 660, 216, 80),
+      b("stall", 800, 450, 216, 80),
       c("peachtree", 800, 175, 38),
       c("peachtree", 800, 725, 38),
-      c("basket", 600, 420, 26),
-      c("basket", 1000, 480, 26),
-      c("basket", 180, 450, 26),
-      c("basket", 1420, 450, 26),
-      c("lantern", 590, 170, 14),
-      c("lantern", 1010, 170, 14),
-      c("lantern", 590, 730, 14),
-      c("lantern", 1010, 730, 14),
+      c("basket", 590, 410, 30),
+      c("basket", 1010, 490, 30),
+      c("basket", 170, 450, 30),
+      c("basket", 1430, 450, 30),
+      c("lantern", 590, 170, 16),
+      c("lantern", 1010, 170, 16),
+      c("lantern", 590, 730, 16),
+      c("lantern", 1010, 730, 16),
     ],
     spawns: [
       [140, 160],
@@ -120,35 +129,37 @@ export const BOM_MAPS: Record<MapId, BomMap> = {
   },
   baibien: {
     name: "Bãi biển",
+    // Dải trên cùng là biển và mép sóng.
+    minY: 120,
     obstacles: [
-      c("palm", 230, 200, 26),
-      c("palm", 1370, 200, 26),
-      c("palm", 300, 740, 26),
-      c("palm", 1300, 730, 26),
-      c("sandcastle", 800, 300, 48),
-      c("sandcastle", 520, 600, 44),
-      c("sandcastle", 1100, 620, 44),
-      c("umbrella", 560, 230, 18),
-      c("umbrella", 1040, 170, 18),
-      c("umbrella", 800, 770, 18),
-      c("rock", 1170, 400, 42),
-      c("rock", 420, 420, 40),
-      c("rock", 800, 520, 30),
+      c("palm", 230, 220, 24),
+      c("palm", 1370, 220, 24),
+      c("palm", 300, 740, 24),
+      c("palm", 1300, 730, 24),
+      b("sandcastle", 800, 320, 124, 56),
+      b("sandcastle", 520, 610, 124, 56),
+      b("sandcastle", 1100, 630, 124, 56),
+      c("umbrella", 560, 250, 16),
+      c("umbrella", 1040, 200, 16),
+      c("umbrella", 800, 770, 16),
+      b("rock", 1170, 410, 108, 48),
+      b("rock", 420, 430, 108, 48),
+      b("rock", 800, 520, 108, 48),
     ],
     spawns: [
       [140, 460],
       [1460, 460],
-      [800, 110],
+      [800, 190],
       [800, 860],
       [640, 430],
     ],
     shoeSpots: [
       [960, 430],
-      [660, 760],
-      [940, 760],
+      [660, 770],
+      [940, 770],
       [300, 560],
       [1300, 540],
-      [800, 190],
+      [1240, 300],
     ],
   },
 };
@@ -222,7 +233,7 @@ export function collide(s: { x: number; y: number }, map: BomMap) {
       }
     }
     s.x = Math.max(PLAYER_R, Math.min(WORLD_W - PLAYER_R, s.x));
-    s.y = Math.max(PLAYER_R, Math.min(WORLD_H - PLAYER_R, s.y));
+    s.y = Math.max((map.minY ?? 0) + PLAYER_R, Math.min(WORLD_H - PLAYER_R, s.y));
   }
 }
 
