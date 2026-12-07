@@ -1,4 +1,4 @@
-export type GameId = "draw" | "tienlen" | "cangua" | "gianhdat" | "typhu" | "masoi" | "baucua" | "noitu" | "vechung" | "nuoithu" | "duathu";
+export type GameId = "draw" | "tienlen" | "cangua" | "gianhdat" | "typhu" | "masoi" | "baucua" | "noitu" | "vechung" | "nuoithu" | "duathu" | "phao";
 
 export interface GameInfo {
   id: GameId;
@@ -22,6 +22,7 @@ export const GAMES: GameInfo[] = [
   { id: "vechung", name: "Vẽ chung", min: 2, max: 4, desc: "Mỗi người vẽ một phần của cùng một bức tranh mà không thấy phần của người kia. Hết giờ ghép lại xem ra con gì.", hidden: true },
   { id: "nuoithu", name: "Nuôi thú chung", min: 2, max: 4, desc: "Cả phòng cùng chăm một bé thú: cho ăn, tắm, chơi cùng. Chăm khéo thì bé lớn nhanh, đây là trò hợp tác.", hidden: true },
   { id: "duathu", name: "Đua thú", min: 2, max: 8, desc: "Mỗi người một bé thú, bấm đúng nhịp để chạy thật nhanh về đích.", hidden: true },
+  { id: "phao", name: "Bắn pháo", min: 2, max: 4, desc: "Canh góc, canh gió, giữ lực để bắn pháo phá địa hình và hạ đối thủ. Chơi đơn hoặc đôi 2v2 với 6 nhân vật." },
 ];
 
 export const VISIBLE_GAMES = GAMES.filter((g) => !g.hidden);

@@ -1,0 +1,828 @@
+/* Bắn pháo (Gunny-style) */
+
+.phao-setup {
+  display: grid;
+  gap: 14px;
+}
+
+.phao-setup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.phao-setup-head h2 {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.phao-setup-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.phao-box {
+  background: var(--paper);
+  border: 2.5px solid var(--line);
+  border-radius: 16px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.phao-box h3 {
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+}
+
+.phao-seg {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.phao-seg button {
+  flex: 1;
+  min-width: 90px;
+  padding: 8px 10px;
+  border: 2.5px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.phao-seg button.on {
+  background: var(--yellow);
+  box-shadow: 0 3px 0 var(--line);
+}
+
+.phao-seg button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.phao-chars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .phao-chars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.phao-char-card {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  padding: 10px;
+  border: 2.5px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
+  transition: transform 0.08s;
+}
+
+.phao-char-card:hover {
+  transform: translateY(-2px);
+}
+
+.phao-char-card.on {
+  background: #fff3bf;
+  box-shadow: 0 4px 0 var(--line);
+}
+
+.phao-char-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.phao-char-top img {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  border: 2px solid var(--line);
+  flex: none;
+}
+
+.phao-char-name {
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.15;
+}
+
+.phao-char-role {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.phao-char-ult {
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.phao-char-stats {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.phao-roster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.phao-roster-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.phao-roster-item.ready {
+  background: #d3f9d8;
+}
+
+.phao-team-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.phao-team-badge.A {
+  background: #ff5a4e;
+}
+
+.phao-team-badge.B {
+  background: #2f80ed;
+}
+
+/* Battle stage */
+.phao-battle {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 1040px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.phao-hud-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--paper);
+  border: 2.5px solid var(--line);
+  border-radius: 14px;
+  padding: 6px 10px;
+}
+
+.phao-order {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1;
+  min-width: 0;
+}
+
+.phao-order-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex: none;
+}
+
+.phao-order-chip.cur {
+  background: var(--yellow);
+  box-shadow: 0 2px 0 var(--line);
+}
+
+.phao-order-chip img {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.phao-wind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: #e7f5ff;
+  font-weight: 800;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.phao-turn-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.phao-canvas-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 2.5px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #1b1f3b;
+  box-shadow: var(--shadow);
+  touch-action: none;
+}
+
+.phao-canvas-box canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+
+.phao-canvas-box canvas:active {
+  cursor: grabbing;
+}
+
+.phao-fs-btn {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 5;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 2px solid var(--line);
+  border-radius: 9px;
+  background: rgba(255, 250, 240, 0.9);
+  cursor: pointer;
+}
+
+/* Bottom controls */
+.phao-controls {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  background: var(--paper);
+  border: 2.5px solid var(--line);
+  border-radius: 16px;
+  padding: 10px 12px;
+}
+
+.phao-pad {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.phao-ctrl-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.phao-ctrl-row {
+  display: flex;
+  gap: 4px;
+}
+
+.phao-btn {
+  min-width: 42px;
+  height: 40px;
+  border: 2.5px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+  font-weight: 800;
+  font-size: 16px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--line);
+  display: inline-grid;
+  place-items: center;
+  padding: 0 8px;
+  touch-action: none;
+}
+
+.phao-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.phao-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.phao-ctrl-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.phao-bars {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.phao-items-row {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.phao-item-btn {
+  position: relative;
+  padding: 4px 8px;
+  border: 2px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.phao-item-btn.on {
+  background: var(--yellow);
+  box-shadow: 0 2px 0 var(--line);
+}
+
+.phao-item-btn.ult {
+  background: #ffe3e3;
+  border-color: var(--red);
+  color: #c92a2a;
+}
+
+.phao-item-btn.ult.ready {
+  background: var(--red);
+  color: #fff;
+  box-shadow: 0 2px 0 var(--line);
+}
+
+.phao-item-btn.ult.armed {
+  background: var(--yellow);
+  color: var(--ink);
+  outline: 2.5px solid var(--red);
+}
+
+.phao-item-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.phao-meter {
+  position: relative;
+  height: 22px;
+  border: 2.5px solid var(--line);
+  border-radius: 10px;
+  background: #eee7d8;
+  overflow: hidden;
+}
+
+.phao-meter-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #51cf66, #ffc93c 60%, #ff5a4e);
+  transition: width 0.04s linear;
+}
+
+.phao-meter-last {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #1f1a2e;
+  z-index: 2;
+}
+
+.phao-meter-txt {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  text-shadow: 0 0 3px #fff;
+  pointer-events: none;
+}
+
+.phao-sub-bars {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.phao-mini-bar {
+  flex: 1;
+  height: 8px;
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+  background: #eee7d8;
+  overflow: hidden;
+}
+
+.phao-mini-bar > i {
+  display: block;
+  height: 100%;
+}
+
+.phao-fire-btn {
+  min-width: 96px;
+  height: 68px;
+  border: 3px solid var(--line);
+  border-radius: 16px;
+  background: var(--red);
+  color: #fff;
+  font-weight: 900;
+  font-size: 15px;
+  line-height: 1.15;
+  cursor: pointer;
+  box-shadow: 0 4px 0 var(--line);
+  touch-action: none;
+}
+
+.phao-fire-btn.charging {
+  background: #e03131;
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--line);
+}
+
+.phao-fire-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Scrollable result overlay scoped to .phao-battle so room header & chat stay accessible */
+.phao-result-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(31, 26, 46, 0.55);
+  border-radius: 14px;
+  display: grid;
+  place-items: start center;
+  padding: 12px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.phao-result-overlay > * {
+  margin: auto 0;
+}
+
+/* Portrait phone rotation overlay */
+.phao-rotate-overlay {
+  display: none;
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  .phao-rotate-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(31, 26, 46, 0.94);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    text-align: center;
+    padding: 24px;
+  }
+
+  .phao-rotate-overlay h2 {
+    font-size: 22px;
+    font-weight: 800;
+  }
+
+  .phao-rotate-overlay p {
+    font-size: 14px;
+    opacity: 0.85;
+    max-width: 300px;
+  }
+}
+
+/* Mobile landscape compact mode (e.g. 844×390) */
+@media (max-height: 500px) and (orientation: landscape),
+  (pointer: coarse) and (max-height: 560px) and (orientation: landscape) {
+  body.phao-active .top {
+    padding: 4px 10px;
+    gap: 6px;
+  }
+
+  body.phao-active .top .logo.small {
+    font-size: 16px;
+  }
+
+  /* Ultra-compact room header while in battle so the canvas gets maximum height */
+  body.phao-battle-active .top {
+    padding: 2px 8px;
+    gap: 5px;
+    border-bottom-width: 2px;
+    flex-wrap: nowrap;
+  }
+
+  body.phao-battle-active .top .logo.small {
+    display: none;
+  }
+
+  body.phao-battle-active .top .codechip {
+    padding: 1px 7px;
+    border-width: 1.5px;
+    border-radius: 8px;
+    font-size: 11px;
+  }
+
+  body.phao-battle-active .top .codechip b {
+    font-size: 12px;
+    letter-spacing: 1.5px;
+  }
+
+  body.phao-battle-active .top .codechip em {
+    display: none;
+  }
+
+  body.phao-battle-active .top .btn.small {
+    padding: 2px 7px;
+    font-size: 11px;
+    border-width: 1.5px;
+    border-radius: 8px;
+    box-shadow: none;
+  }
+
+  body.phao-active .layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  body.phao-active .side {
+    border-left: 0;
+    border-top: 0;
+  }
+
+  body.phao-active .players,
+  body.phao-active .chat-min .msgs,
+  body.phao-active .chat-min .chat form {
+    display: none;
+  }
+
+  /* When chat is opened on landscape phone, float above bottom controls so GIỮ BẮN is never covered */
+  body.phao-active .layout:not(.chat-min) .chat {
+    position: fixed;
+    right: 8px;
+    top: 30px;
+    bottom: 72px;
+    width: min(250px, 42vw);
+    z-index: 45;
+    background: var(--paper);
+    border: 2.5px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  body.phao-active .layout:not(.chat-min) .chat-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 4px 9px;
+    font: inherit;
+    font-size: 12px;
+    background: var(--paper);
+    border: 0;
+    border-bottom: 2px solid var(--line);
+    cursor: pointer;
+  }
+
+  body.phao-active .layout:not(.chat-min) .chat-toggle .chev {
+    margin-left: auto;
+    font-weight: 700;
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  body.phao-active .layout:not(.chat-min) .chat form {
+    padding: 6px;
+    gap: 5px;
+  }
+
+  body.phao-active .layout:not(.chat-min) .chat form input {
+    padding: 4px 7px;
+    font-size: 12px;
+  }
+
+  body.phao-active .layout:not(.chat-min) .chat form .btn {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+
+  /* Keep chat toggle bubble at top-right, clear of bottom fire/move controls */
+  body.phao-active .chat-toggle.fab {
+    display: flex;
+    position: fixed;
+    right: 8px;
+    top: 44px;
+    bottom: auto;
+    z-index: 35;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    border-radius: 50%;
+    color: #fff;
+    background: var(--red);
+    border: 2px solid var(--line);
+    box-shadow: 0 2px 0 var(--line);
+  }
+
+  body.phao-battle-active .chat-toggle.fab {
+    top: 28px;
+    width: 30px;
+    height: 30px;
+  }
+
+  body.phao-battle-active .chat-toggle.fab svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  /* Setup screen stays vertically scrollable on landscape phones */
+  body.phao-active .stage {
+    padding: 6px 10px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Battle stage fills viewport without page scroll */
+  body.phao-battle-active .stage {
+    padding: 3px 6px;
+    overflow: hidden;
+  }
+
+  .phao-battle {
+    max-width: none;
+    height: 100%;
+    gap: 3px;
+  }
+
+  .phao-hud-top {
+    padding: 2px 40px 2px 6px;
+    border-width: 1.5px;
+    border-radius: 8px;
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+
+  .phao-order {
+    gap: 4px;
+  }
+
+  .phao-order-chip {
+    padding: 1px 5px;
+    border-width: 1.5px;
+    border-radius: 7px;
+    font-size: 11px;
+    gap: 3px;
+  }
+
+  .phao-order-chip img {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+  }
+
+  .phao-wind {
+    padding: 1px 6px;
+    border-width: 1.5px;
+    border-radius: 7px;
+    font-size: 11px;
+  }
+
+  .phao-turn-meta {
+    font-size: 11px;
+    gap: 5px;
+  }
+
+  .phao-canvas-box {
+    flex: 1;
+    min-height: 0;
+    aspect-ratio: auto;
+    border-width: 2px;
+    border-radius: 9px;
+  }
+
+  .phao-fs-btn {
+    left: 6px;
+    top: 6px;
+    padding: 2px 7px;
+    font-size: 11px;
+  }
+
+  .phao-controls {
+    padding: 4px 6px;
+    gap: 6px;
+    border-width: 2px;
+    border-radius: 10px;
+  }
+
+  .phao-bars {
+    gap: 3px;
+  }
+
+  .phao-items-row {
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .phao-item-btn {
+    padding: 2px 6px;
+    border-width: 1.5px;
+    border-radius: 7px;
+    font-size: 11px;
+    flex: none;
+  }
+
+  .phao-meter {
+    height: 17px;
+    border-width: 2px;
+    border-radius: 7px;
+  }
+
+  .phao-meter-txt {
+    font-size: 11px;
+  }
+
+  .phao-btn {
+    min-width: 40px;
+    height: 32px;
+    font-size: 14px;
+    border-width: 2px;
+    border-radius: 9px;
+  }
+
+  .phao-ctrl-lbl {
+    font-size: 10px;
+    line-height: 1;
+  }
+
+  .phao-fire-btn {
+    min-width: 82px;
+    height: 50px;
+    font-size: 13px;
+    border-width: 2.5px;
+    border-radius: 12px;
+  }
+
+  .phao-sub-bars {
+    display: none;
+  }
+}
