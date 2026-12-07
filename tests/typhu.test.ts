@@ -80,7 +80,44 @@ describe("cờ tỷ phú rules", () => {
     v = g.view();
     expect(v.players[1].cash).toBe(START_CASH - 30);
     expect(v.players[0].cash).toBe(START_CASH - 100 + 30);
+    expect(v.phase).toBe("buyback");
+    expect(v.offer).toEqual({ sq: 4, cost: 150 });
+    g.act("no");
+    v = g.view();
+    expect(v.owner[4]).toBe(0);
     expect(v.turn).toBe("p0");
+  });
+
+  it("lets a visitor buy a rival's land at one and a half times land and houses, but never a hotel or a station", () => {
+    const g = solo(2);
+    g.roll(4); // p0 buys Buôn Ma Thuột (4)
+    g.act("yes");
+    g.roll(4); // p1 pays rent there and buys it off p0
+    let v = g.view();
+    expect(v.offer).toEqual({ sq: 4, cost: 150 });
+    g.act("yes");
+    v = g.view();
+    expect(v.owner[4]).toBe(1);
+    expect(v.players[1].cash).toBe(START_CASH - 30 - 150);
+    expect(v.players[0].cash).toBe(START_CASH - 100 + 30 + 150);
+    expect(v.players[0].worth).toBe(START_CASH + 80);
+    expect(g.said.join()).toBe("");
+
+    const h = solo(2);
+    h.roll(4);
+    h.act("yes");
+    const view = h.view();
+    view.level[4] = 3; // as if p0 had built a hotel
+    h.roll(4);
+    expect(h.view().phase).toBe("roll");
+    expect(h.view().owner[4]).toBe(0);
+
+    const k = solo(2);
+    k.roll(5); // p0 buys Ga Lào Cai (5)
+    k.act("yes");
+    k.roll(5);
+    expect(k.view().phase).toBe("roll");
+    expect(k.view().owner[5]).toBe(0);
   });
 
   it("rolls a single die and never gives another roll, not even for a 6", () => {
@@ -104,6 +141,7 @@ describe("cờ tỷ phú rules", () => {
     let v = g.view();
     expect(v.players[1].cash).toBe(START_CASH - 2 * 30);
     expect(v.players[0].cash).toBe(START_CASH - 100 - 120 + 60);
+    g.act("no");
 
     // p0 goes round the board past Xuất phát while p1 walks on quiet squares.
     for (const [a, b] of [[6, 1], [2, 2], [6, 1], [2, 1], [2, 2], [4, 1]]) g.walk(a, b);
@@ -292,7 +330,11 @@ describe("cờ tỷ phú in a room", () => {
     const gone = bots[1];
     gone.session.close();
     const waiting = () => host.view.turn === gone.id && host.view.phase === "roll";
-    for (let i = 0; i < 60 && !waiting(); i++) step(bots, host.view);
+    for (let i = 0; i < 60 && !waiting(); i++) {
+      // Their pending offer runs out on its own.
+      if (host.view.turn === gone.id) vi.advanceTimersByTime(3_000);
+      else step(bots, host.view);
+    }
     expect(waiting()).toBe(true);
     const rolls = host.view.dice!.n;
     vi.advanceTimersByTime(3_000);

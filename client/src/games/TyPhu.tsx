@@ -264,6 +264,7 @@ function Deed({ view, room, sq, onClose }: { view: TyPhuView; room: Room; sq: nu
           </div>
         )}
         {s.kind === "land" && !mono && <p className="muted">Có đủ các ô cùng màu thì tiền thuê gấp đôi.</p>}
+        {s.kind === "land" && <p className="muted">Người khác dừng ở đây được mua lại với giá gấp rưỡi, trừ khi đã có khách sạn.</p>}
         {s.kind === "go" && <p>Mỗi lần đi qua nhận {money(GO_CASH)}.</p>}
         {s.kind === "jail" && <p>Đi ngang qua thì chỉ là thăm tù. Người bị giam phải đổ được 6, nộp {money(JAIL_FINE)} hoặc dùng thẻ bảo lãnh.</p>}
         {s.kind === "gojail" && <p>Dừng ở đây là vào tù ngay, không qua Xuất phát.</p>}
@@ -421,6 +422,7 @@ export function TyPhu({ view, room, me }: GameProps<TyPhuView>) {
   const what =
     view.phase === "buy" ? `đang cân nhắc mua ${offerSq?.name}`
     : view.phase === "build" ? `đang cân nhắc xây ở ${offerSq?.name}`
+    : view.phase === "buyback" ? `đang cân nhắc mua lại ${offerSq?.name}`
     : cur.jail ? "đang ở trong tù"
     : "đổ xúc xắc";
   const walking = view.players.some((p, i) => !p.out && shown[i] !== p.pos);
@@ -540,7 +542,7 @@ export function TyPhu({ view, room, me }: GameProps<TyPhuView>) {
               {view.phase !== "roll" && view.offer && (
                 <>
                   <button className="btn primary small" onClick={() => net.act({ k: "yes" })}>
-                    {view.phase === "buy" ? `Mua ${offerSq!.name}` : `Xây lên ${LEVEL_NAMES[view.level[view.offer.sq] + 1]}`} ({money(view.offer.cost)})
+                    {view.phase === "buy" ? `Mua ${offerSq!.name}` : view.phase === "buyback" ? `Mua lại ${offerSq!.name}` : `Xây lên ${LEVEL_NAMES[view.level[view.offer.sq] + 1]}`} ({money(view.offer.cost)})
                   </button>
                   <button className="btn small" onClick={() => net.act({ k: "no" })}>Bỏ qua</button>
                 </>
@@ -582,7 +584,7 @@ export function TyPhu({ view, room, me }: GameProps<TyPhuView>) {
         })}
       </div>
       <p className="muted center">
-        Mỗi lượt đổ một xúc xắc. Dừng ở ô chưa có chủ thì được mua, dừng ở đất của mình thì được xây thêm, dừng ở đất người khác thì trả tiền thuê. Thiếu tiền thì nhà đất bị bán nửa giá, vẫn thiếu là phá sản. Ở tù thì đổ được 6, nộp phạt hoặc dùng thẻ bảo lãnh để ra, quá ba lượt thì tự nộp phạt mà ra. Hết {view.rounds} vòng, ai nhiều tài sản nhất thì thắng. Chạm vào một ô để xem giá.
+        Mỗi lượt đổ một xúc xắc. Dừng ở ô chưa có chủ thì được mua, dừng ở đất của mình thì được xây thêm, dừng ở đất người khác thì trả tiền thuê, rồi được mua lại ô đó với giá gấp rưỡi giá đất và nhà (trừ ô có khách sạn và nhà ga). Thiếu tiền thì nhà đất bị bán nửa giá, vẫn thiếu là phá sản. Ở tù thì đổ được 6, nộp phạt hoặc dùng thẻ bảo lãnh để ra, quá ba lượt thì tự nộp phạt mà ra. Hết {view.rounds} vòng, ai nhiều tài sản nhất thì thắng. Chạm vào một ô để xem giá.
       </p>
     </div>
   );

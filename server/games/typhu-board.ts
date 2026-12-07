@@ -39,6 +39,8 @@ const RENT_RATE = [0.3, 1, 2, 3.5];
 const round10 = (x: number) => Math.round(x / 10) * 10;
 
 export const buildCost = (price: number) => price / 2;
+/** What it takes to buy a rival's land off them: half again what they paid for land and houses. */
+export const buybackCost = (price: number, level: number) => round10((price + level * buildCost(price)) * 1.5);
 
 /** Rent of a land at a building level; owning the whole colour group doubles it. */
 export function landRent(price: number, level: number, wholeGroup: boolean): number {
