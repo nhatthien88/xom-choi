@@ -214,7 +214,14 @@ export function CaNgua({ view, room, me }: GameProps<CaNguaView>) {
     const prev = prevHorses.current;
     prevHorses.current = view.horses.map((hs) => [...hs]);
 
-    if (!m || m.n <= lastMoveN.current) return;
+    if (!m) {
+      lastMoveN.current = 0;
+      setAnim(null);
+      setBanner(null);
+      return;
+    }
+    if (m.n < lastMoveN.current) lastMoveN.current = 0;
+    if (m.n <= lastMoveN.current) return;
     lastMoveN.current = m.n;
 
     const actor = view.order[m.seat] === me ? "Bạn" : nameOf(room, view.order[m.seat]);
@@ -278,7 +285,12 @@ export function CaNgua({ view, room, me }: GameProps<CaNguaView>) {
   // Show extra-turn banner when rolling a 6 with no legal moves (auto extra turn).
   useEffect(() => {
     const r = view.lastRoll;
-    if (!r || r.n <= lastRollN.current) return;
+    if (!r) {
+      lastRollN.current = 0;
+      return;
+    }
+    if (r.n < lastRollN.current) lastRollN.current = 0;
+    if (r.n <= lastRollN.current) return;
     lastRollN.current = r.n;
     if (r.die === 6 && view.phase === "roll" && !view.result) {
       const actor = r.by === me ? "Bạn" : nameOf(room, r.by);
