@@ -174,7 +174,7 @@ input:focus { box-shadow: 0 0 0 3px var(--yellow); }
 .hand .pcard { margin-left: -22px; box-shadow: -2px 0 0 #0001; }
 
 /* Giành đất */
-.gianhdat, .cangua { display: grid; gap: 10px; }
+.gianhdat { display: grid; gap: 10px; }
 .hexboard { width: 100%; max-height: 62vh; display: block; }
 .hex { stroke: var(--line); stroke-width: 2.5; transition: fill .25s; }
 .hex.empty { fill: var(--paper); }
@@ -184,23 +184,6 @@ input:focus { box-shadow: 0 0 0 3px var(--yellow); }
 .hex.flip { animation: flip .5s; }
 .lastdot { fill: #fff; stroke: var(--line); stroke-width: 2; pointer-events: none; }
 @keyframes flip { 0% { opacity: .2; } 100% { opacity: 1; } }
-
-/* Cá ngựa */
-.ludo { width: 100%; max-height: 66vh; display: block; }
-.ludo .bg { fill: var(--paper); stroke: var(--line); stroke-width: 3; }
-.ludo .cell { fill: #fff; stroke: var(--line); stroke-width: 1.5; }
-.ludo .owner { text-anchor: middle; font-size: 15px; font-weight: 800; fill: #fff; }
-.horse { transition: transform .35s ease; }
-.horse circle { stroke: var(--line); stroke-width: 2.5; }
-.horse text { text-anchor: middle; font-weight: 800; font-size: 15px; fill: #fff; pointer-events: none; }
-.horse.can { cursor: pointer; }
-.horse.can circle { animation: pulse .7s infinite alternate; stroke: #fff; stroke-width: 3.5; }
-@keyframes pulse { from { r: 14px; } to { r: 19px; } }
-.die { width: 52px; height: 52px; animation: roll .35s; }
-.die rect { fill: #fff; stroke: var(--line); stroke-width: 3; }
-.die circle { fill: var(--ink); }
-@keyframes roll { from { transform: rotate(-180deg) scale(.5); } to { transform: none; } }
-.dierow { min-height: 60px; }
 
 @media (max-width: 820px) {
   .layout { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) 32vh; }

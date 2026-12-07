@@ -118,6 +118,21 @@ export interface TienLenView {
   result?: Ranked[];
 }
 
+export interface CaNguaTarget {
+  to: number;
+  kick?: boolean;
+}
+
+export interface CaNguaMove {
+  n: number;
+  seat: number;
+  h: number;
+  from: number;
+  to: number;
+  kicked: { seat: number; h: number }[];
+  extraTurn: boolean;
+}
+
 export interface CaNguaView {
   order: string[];
   colors: number[];
@@ -127,6 +142,8 @@ export interface CaNguaView {
   die: number | null;
   lastRoll: { by: string; die: number; n: number } | null;
   legal: number[];
+  targets?: Record<number, CaNguaTarget>;
+  lastMove?: CaNguaMove | null;
   left: number;
   result?: Ranked[];
 }
