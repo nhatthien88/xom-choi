@@ -1082,7 +1082,7 @@ function PhaoBattle({ view, room, me }: GameProps<PhaoView>) {
             {mySpec && (
               <button
                 className={`phao-item-btn ult ${(mePlayer?.rage ?? 0) >= 100 ? "ready" : ""} ${view.ultArmed ? "armed" : ""}`}
-                disabled={!isMyTurn || (mePlayer?.rage ?? 0) < 100}
+                disabled={!isMyTurn || (mePlayer?.rage ?? 0) < 100 || (view.activeItem === "fly" && mySpec.id !== "thaythuoc")}
                 title={`${mySpec.ultName}: ${mySpec.ultDesc}`}
                 onClick={() => net.act({ k: "ult" })}
               >

@@ -750,6 +750,7 @@ export class PhaoGame implements Game {
       };
       this.host.say(`${p.name} dùng ${spec.name} (+${gained} HP).`, "sys");
     } else {
+      if (itemId === "fly") this.ultArmed = false;
       this.activeItem = itemId;
     }
     this.host.update();
@@ -778,6 +779,9 @@ export class PhaoGame implements Game {
       return;
     }
 
+    if (this.activeItem === "fly") {
+      throw new Error("Không thể dùng chiêu đặc biệt cùng với Bay.");
+    }
     this.ultArmed = !this.ultArmed;
     this.host.update();
   }
