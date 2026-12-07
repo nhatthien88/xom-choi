@@ -495,6 +495,19 @@
   cursor: not-allowed;
 }
 
+/* Scrollable full-screen result overlay so short landscape screens never clip Rematch */
+.phao-result-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(31, 26, 46, 0.55);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 /* Portrait phone rotation overlay */
 .phao-rotate-overlay {
   display: none;
@@ -529,7 +542,8 @@
 }
 
 /* Mobile landscape compact mode (e.g. 844×390) */
-@media (max-height: 500px) and (orientation: landscape) {
+@media (max-height: 500px) and (orientation: landscape),
+  (pointer: coarse) and (max-height: 560px) and (orientation: landscape) {
   body.phao-active .top {
     padding: 4px 10px;
     gap: 6px;
@@ -537,6 +551,42 @@
 
   body.phao-active .top .logo.small {
     font-size: 16px;
+  }
+
+  /* Ultra-compact room header while in battle so the canvas gets maximum height */
+  body.phao-battle-active .top {
+    padding: 2px 8px;
+    gap: 5px;
+    border-bottom-width: 2px;
+    flex-wrap: nowrap;
+  }
+
+  body.phao-battle-active .top .logo.small {
+    display: none;
+  }
+
+  body.phao-battle-active .top .codechip {
+    padding: 1px 7px;
+    border-width: 1.5px;
+    border-radius: 8px;
+    font-size: 11px;
+  }
+
+  body.phao-battle-active .top .codechip b {
+    font-size: 12px;
+    letter-spacing: 1.5px;
+  }
+
+  body.phao-battle-active .top .codechip em {
+    display: none;
+  }
+
+  body.phao-battle-active .top .btn.small {
+    padding: 2px 7px;
+    font-size: 11px;
+    border-width: 1.5px;
+    border-radius: 8px;
+    box-shadow: none;
   }
 
   body.phao-active .layout {
@@ -555,17 +605,17 @@
     display: none;
   }
 
-  /* If chat is open on landscape phone, float it over the right edge so canvas stays full size */
+  /* When chat is opened on landscape phone, float above bottom controls so GIỮ BẮN is never covered */
   body.phao-active .layout:not(.chat-min) .chat {
     position: fixed;
     right: 8px;
-    top: 46px;
-    bottom: 8px;
-    width: min(270px, 46vw);
-    z-index: 40;
+    top: 30px;
+    bottom: 72px;
+    width: min(250px, 42vw);
+    z-index: 45;
     background: var(--paper);
     border: 2.5px solid var(--line);
-    border-radius: 14px;
+    border-radius: 12px;
     box-shadow: var(--shadow);
     overflow: hidden;
   }
@@ -575,9 +625,9 @@
     align-items: center;
     gap: 8px;
     width: 100%;
-    padding: 5px 10px;
+    padding: 4px 9px;
     font: inherit;
-    font-size: 13px;
+    font-size: 12px;
     background: var(--paper);
     border: 0;
     border-bottom: 2px solid var(--line);
@@ -588,19 +638,34 @@
     margin-left: auto;
     font-weight: 700;
     color: var(--muted);
+    font-size: 11px;
+  }
+
+  body.phao-active .layout:not(.chat-min) .chat form {
+    padding: 6px;
+    gap: 5px;
+  }
+
+  body.phao-active .layout:not(.chat-min) .chat form input {
+    padding: 4px 7px;
     font-size: 12px;
   }
 
-  /* Keep chat toggle pill at top-right, clear of bottom fire/move controls */
+  body.phao-active .layout:not(.chat-min) .chat form .btn {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+
+  /* Keep chat toggle bubble at top-right, clear of bottom fire/move controls */
   body.phao-active .chat-toggle.fab {
     display: flex;
     position: fixed;
-    right: 10px;
-    top: 46px;
+    right: 8px;
+    top: 44px;
     bottom: auto;
     z-index: 35;
-    width: 42px;
-    height: 42px;
+    width: 36px;
+    height: 36px;
     padding: 0;
     justify-content: center;
     align-items: center;
@@ -611,46 +676,144 @@
     box-shadow: 0 2px 0 var(--line);
   }
 
+  body.phao-battle-active .chat-toggle.fab {
+    top: 28px;
+    width: 30px;
+    height: 30px;
+  }
+
+  body.phao-battle-active .chat-toggle.fab svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  /* Setup screen stays vertically scrollable on landscape phones */
   body.phao-active .stage {
-    padding: 4px 8px;
+    padding: 6px 10px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Battle stage fills viewport without page scroll */
+  body.phao-battle-active .stage {
+    padding: 3px 6px;
     overflow: hidden;
   }
 
   .phao-battle {
     max-width: none;
     height: 100%;
-    gap: 4px;
+    gap: 3px;
   }
 
   .phao-hud-top {
-    padding: 3px 54px 3px 8px;
-    border-radius: 10px;
-    gap: 6px;
+    padding: 2px 40px 2px 6px;
+    border-width: 1.5px;
+    border-radius: 8px;
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+
+  .phao-order {
+    gap: 4px;
+  }
+
+  .phao-order-chip {
+    padding: 1px 5px;
+    border-width: 1.5px;
+    border-radius: 7px;
+    font-size: 11px;
+    gap: 3px;
+  }
+
+  .phao-order-chip img {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+  }
+
+  .phao-wind {
+    padding: 1px 6px;
+    border-width: 1.5px;
+    border-radius: 7px;
+    font-size: 11px;
+  }
+
+  .phao-turn-meta {
+    font-size: 11px;
+    gap: 5px;
   }
 
   .phao-canvas-box {
     flex: 1;
     min-height: 0;
     aspect-ratio: auto;
-    border-radius: 10px;
+    border-width: 2px;
+    border-radius: 9px;
+  }
+
+  .phao-fs-btn {
+    left: 6px;
+    top: 6px;
+    padding: 2px 7px;
+    font-size: 11px;
   }
 
   .phao-controls {
-    padding: 5px 8px;
-    gap: 8px;
-    border-radius: 12px;
+    padding: 4px 6px;
+    gap: 6px;
+    border-width: 2px;
+    border-radius: 10px;
+  }
+
+  .phao-bars {
+    gap: 3px;
+  }
+
+  .phao-items-row {
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .phao-item-btn {
+    padding: 2px 6px;
+    border-width: 1.5px;
+    border-radius: 7px;
+    font-size: 11px;
+    flex: none;
+  }
+
+  .phao-meter {
+    height: 17px;
+    border-width: 2px;
+    border-radius: 7px;
+  }
+
+  .phao-meter-txt {
+    font-size: 11px;
   }
 
   .phao-btn {
-    min-width: 44px;
-    height: 36px;
-    font-size: 15px;
+    min-width: 40px;
+    height: 32px;
+    font-size: 14px;
+    border-width: 2px;
+    border-radius: 9px;
+  }
+
+  .phao-ctrl-lbl {
+    font-size: 10px;
+    line-height: 1;
   }
 
   .phao-fire-btn {
-    min-width: 88px;
-    height: 56px;
-    font-size: 14px;
+    min-width: 82px;
+    height: 50px;
+    font-size: 13px;
+    border-width: 2.5px;
+    border-radius: 12px;
   }
 
   .phao-sub-bars {

@@ -87,16 +87,45 @@ function Home({ busy }: { busy: boolean }) {
   );
 }
 
+function isCompactPhaoViewport(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.innerHeight <= 500 || !!window.matchMedia?.("(pointer: coarse)").matches;
+}
+
 function RoomScreen() {
   const s = useNet();
   const room = s.room!;
   const me = room.you;
   const Board = s.game && s.view ? BOARDS[s.game] : null;
   const [copied, setCopied] = useState(false);
-  const [chatOpen, setChatOpen] = useState(() => localStorage.getItem("xc-chat") !== "0");
+  const phaoChatToggled = useRef(false);
+  const [chatOpen, setChatOpen] = useState(() => {
+    if (s.game === "phao" && isCompactPhaoViewport()) return false;
+    return localStorage.getItem("xc-chat") !== "0";
+  });
+  useEffect(() => {
+    if (s.game !== "phao") {
+      phaoChatToggled.current = false;
+      setChatOpen(localStorage.getItem("xc-chat") !== "0");
+      return;
+    }
+    const collapseIfCompact = () => {
+      if (!phaoChatToggled.current && isCompactPhaoViewport()) {
+        setChatOpen(false);
+      }
+    };
+    collapseIfCompact();
+    window.addEventListener("resize", collapseIfCompact);
+    return () => window.removeEventListener("resize", collapseIfCompact);
+  }, [s.game]);
   const toggleChat = () => {
-    localStorage.setItem("xc-chat", chatOpen ? "0" : "1");
-    setChatOpen(!chatOpen);
+    const next = !chatOpen;
+    if (s.game === "phao" && isCompactPhaoViewport()) {
+      phaoChatToggled.current = true;
+    } else {
+      localStorage.setItem("xc-chat", next ? "1" : "0");
+    }
+    setChatOpen(next);
   };
   const copy = async () => {
     if (navigator.clipboard) await navigator.clipboard.writeText(location.href);

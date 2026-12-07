@@ -82,10 +82,17 @@ async function enterLandscapeFullscreen() {
 }
 
 export function Phao({ view, room, me }: GameProps<PhaoView>) {
+  const inBattle = view.phase !== "setup";
   useEffect(() => {
     document.body.classList.add("phao-active");
-    return () => document.body.classList.remove("phao-active");
+    return () => {
+      document.body.classList.remove("phao-active");
+      document.body.classList.remove("phao-battle-active");
+    };
   }, []);
+  useEffect(() => {
+    document.body.classList.toggle("phao-battle-active", inBattle);
+  }, [inBattle]);
 
   if (view.phase === "setup") {
     return <PhaoSetup view={view} room={room} me={me} />;
@@ -994,12 +1001,13 @@ function PhaoBattle({ view, room, me }: GameProps<PhaoView>) {
         >
           ⛶ Ngang
         </button>
-        {view.phase === "over" && view.result && (
-          <div className="overlay">
-            <Result result={view.result} room={room} me={me} />
-          </div>
-        )}
       </div>
+
+      {view.phase === "over" && view.result && (
+        <div className="phao-result-overlay">
+          <Result result={view.result} room={room} me={me} />
+        </div>
+      )}
 
       {/* Bottom Controls */}
       <div className="phao-controls">
