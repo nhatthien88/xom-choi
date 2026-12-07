@@ -480,6 +480,7 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
       cam.d += (fd - cam.d) * Math.min(1, ease * 2);
       if (Math.abs(fd - cam.d) < 0.01) cam.d = fd;
       cam.sc += (tsc - cam.sc) * ease;
+      if (Math.abs(tsc - cam.sc) < tsc * 0.002) cam.sc = tsc;
       const C = cam;
       /** Hệ số phóng của vật ở độ sâu `d` (tầng dưới nhỏ lại, tâm phóng là giữa màn). */
       const kAt = (d: number) => C.sc * Math.pow(PAR, d - C.d);
@@ -590,17 +591,25 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
           const board = boards[L];
           const color = shade(theme.floors[L % theme.floors.length], -DIM[Math.max(0, Math.min(2, L - goal))]);
           const k = kAt(L);
-          const want = Math.pow(2, Math.round(Math.log2(C.sc * Math.pow(PAR, L - goal) * dpr) * 4) / 4);
+          // Camera đã đứng yên thì cache dựng đúng tỉ lệ màn để blit 1:1 (nhanh nhất); đang chuyển thì dùng tạm cache cũ.
+          const want = C.sc * Math.pow(PAR, L - goal) * dpr;
+          const settled = C.sc === tsc && C.d === fd;
           let c = caches[L];
-          if (!c || c.ver !== store.ver || ((c.color !== color || c.want !== want) && !rebuilt)) {
+          const off = c ? Math.abs(Math.log2(c.want / want)) : 9;
+          if (!c || c.ver !== store.ver || ((c.color !== color || (off > 0 && (settled || off > 0.3))) && !rebuilt)) {
             c = caches[L] = { ...buildLayer(c, board, store.st[L], color, want, store.ver), want };
             rebuilt = true;
           }
           ctx.globalAlpha = alpha;
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          const w = (c.cv.width / c.res) * k;
-          const h = (c.cv.height / c.res) * k;
-          ctx.drawImage(c.cv, cw / 2 - C.x * k - w / 2, ch / 2 - C.y * k - h / 2, w, h);
+          if (Math.abs(c.res - k * dpr) < 1e-6) {
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.drawImage(c.cv, Math.round(dpr * (cw / 2 - C.x * k) - c.cv.width / 2), Math.round(dpr * (ch / 2 - C.y * k) - c.cv.height / 2));
+          } else {
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            const w = (c.cv.width / c.res) * k;
+            const h = (c.cv.height / c.res) * k;
+            ctx.drawImage(c.cv, cw / 2 - C.x * k - w / 2, ch / 2 - C.y * k - h / 2, w, h);
+          }
           // Ô bị chạm: sáng trắng, rung mạnh dần; ô sập: co lại, rơi xuống, mờ đi.
           world(L);
           const st = store.st[L];
