@@ -112,7 +112,12 @@ function RoomScreen() {
       <header className="top">
         <div className="logo small">Xóm<span>Chơi</span></div>
         <button className="codechip" onClick={copy} title="Copy link mời">
-          {room.locked && "🔒 "}Phòng <b>{room.code}</b> <em>{copied ? "Đã copy link" : "Copy link mời"}</em>
+          {room.locked && (
+            <svg className="lock" viewBox="0 0 24 24" width="14" height="14" aria-label="Đã khóa">
+              <path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z" fill="currentColor" />
+            </svg>
+          )}
+          Phòng <b>{room.code}</b> <em>{copied ? "Đã copy link" : "Copy link mời"}</em>
         </button>
         {room.host === me && (
           <button className="btn small ghost" onClick={() => net.send({ t: "lock", on: !room.locked })} title={room.locked ? "Cho người mới vào lại" : "Không nhận người mới"}>
