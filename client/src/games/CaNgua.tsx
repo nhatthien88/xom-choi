@@ -632,7 +632,6 @@ export function CaNgua({ view, room, me }: GameProps<CaNguaView>) {
                 style={{ transform: `translate(${x}px, ${y}px)` }}
                 onPointerDown={can ? (e) => { lastPointerTouch.current = e.pointerType === "touch"; } : undefined}
                 onMouseEnter={can ? () => setPreviewH(h) : undefined}
-                onMouseLeave={can ? () => setPreviewH((cur) => (cur === h ? null : cur)) : undefined}
                 onClick={can ? () => handleHorseClick(h) : undefined}
               >
                 <g key={hopKey}>
