@@ -131,4 +131,10 @@ wss.on("connection", (ws, req) => {
 process.on("uncaughtException", (e) => console.error("uncaughtException", e));
 process.on("unhandledRejection", (e) => console.error("unhandledRejection", e));
 
+// A server that cannot listen (port taken) must exit with an error, not idle as if all is well.
+server.on("error", (e) => {
+  console.error(e);
+  process.exit(1);
+});
+
 server.listen(PORT, HOST, () => console.log(`Xóm Chơi đang chạy ở http://localhost:${PORT}`));
