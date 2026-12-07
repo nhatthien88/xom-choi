@@ -29,6 +29,8 @@ export const COUNT_MS = 3000;
 export const KICKOFF_MS = 1200;
 /** Ăn mừng sau bàn thắng. */
 export const GOAL_MS = 3000;
+/** Đội giao bóng không chạm bóng sau chừng này thì bỏ hạn chế giao bóng, ai cũng tranh được. */
+export const KICKOFF_WAIT_MS = 6000;
 /** Snapshot mỗi 3 bước = 20 lần/giây. */
 export const SNAP_EVERY = 3;
 const MAX_CATCHUP = 8;
@@ -150,6 +152,8 @@ export class BongGame implements Game {
   /** Cú sút trúng đích gần nhất chưa bị ai chạm (để không đếm 2 lần khi vào lưới). */
   pendingShot = -1;
   concede: 0 | 1 = 0;
+  /** Số bước đã chờ giao bóng. */
+  koTicks = 0;
   winner: TeamId | null = null;
   result?: Ranked[];
   private loop: ReturnType<typeof setInterval> | null = null;
@@ -403,6 +407,8 @@ export class BongGame implements Game {
   }
 
   private playStep() {
+    if (this.world.ko >= 0 && ++this.koTicks * TICK_MS >= KICKOFF_WAIT_MS) this.world.ko = -1;
+    if (this.world.ko < 0) this.koTicks = 0;
     const out = stepWorld(this.world, this.inputs());
     for (const i of out.touch) {
       if (this.touches.at(-1) !== i) this.touches.push(i);

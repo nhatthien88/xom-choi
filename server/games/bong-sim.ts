@@ -24,6 +24,14 @@ export const POSTS: [number, number][] = [
   [FX1, GOAL_Y0],
   [FX1, GOAL_Y1],
 ];
+/** Bán kính bo góc sân cho bóng; tâm cung và hướng ra góc. */
+export const CORNER_R = 60;
+const CORNERS: [number, number, number, number][] = [
+  [FX0 + CORNER_R, FY0 + CORNER_R, -1, -1],
+  [FX1 - CORNER_R, FY0 + CORNER_R, 1, -1],
+  [FX0 + CORNER_R, FY1 - CORNER_R, -1, 1],
+  [FX1 - CORNER_R, FY1 - CORNER_R, 1, 1],
+];
 export const CX = 800;
 export const CY = 500;
 export const CENTER_R = 110;
@@ -45,6 +53,8 @@ export const BALL_DAMP = 0.985;
 /** Thể lực 0–1: chạy nhanh hết trong 3 giây, hồi đầy trong 6 giây. */
 export const STAMINA_DRAIN = 1 / 3;
 export const STAMINA_REGEN = 1 / 6;
+/** Hết thể lực thì phải hồi tới mức này mới chạy nhanh lại được. */
+export const STAMINA_RESUME = 0.2;
 
 /** Khoảng hở tối đa giữa mép cầu thủ và mép bóng để sút trúng. */
 export const KICK_REACH = 9;
@@ -61,14 +71,14 @@ export const KICK_ANIM_MS = 220;
 export const DRIBBLE_GAP = 6;
 export const DRIBBLE_PULL = 0.1;
 
-const INV_P = 0.5;
+const INV_P = 0.25;
 const INV_B = 1;
-const REST_PB = 0.35;
+const REST_PB = 0.5;
 const REST_PP = 0.3;
 const REST_WALL_B = 0.7;
-const REST_NET_B = 0.25;
+const REST_NET_B = 0.12;
 const REST_POST_B = 0.7;
-const REST_WALL_P = 0.2;
+const REST_WALL_P = 0;
 
 export interface PState {
   x: number;
@@ -226,6 +236,9 @@ function ballLeft(b: BallState) {
       if (b.vx < 0) b.vx = -b.vx * REST_NET_B;
       b.vy *= 0.6;
     }
+    // Lưới hãm bóng lại.
+    b.vx *= 0.94;
+    b.vy *= 0.94;
   } else if (!inMouth && b.x < FX0 + BALL_R) {
     b.x = FX0 + BALL_R;
     if (b.vx < 0) b.vx = -b.vx * REST_WALL_B;
@@ -262,6 +275,24 @@ function ballWalls(b: BallState) {
     mirror(b);
   }
   posts(b, BALL_R, REST_POST_B);
+  // Góc sân bo tròn (vô hình) để bóng không kẹt cứng ở góc.
+  for (const [cx, cy, sx, sy] of CORNERS) {
+    const dx = b.x - cx;
+    const dy = b.y - cy;
+    if (dx * sx <= 0 || dy * sy <= 0) continue;
+    const max = CORNER_R - BALL_R;
+    const d = Math.hypot(dx, dy);
+    if (d <= max) continue;
+    const nx = dx / d;
+    const ny = dy / d;
+    b.x = cx + nx * max;
+    b.y = cy + ny * max;
+    const vn = b.vx * nx + b.vy * ny;
+    if (vn > 0) {
+      b.vx -= (1 + REST_WALL_B) * vn * nx;
+      b.vy -= (1 + REST_WALL_B) * vn * ny;
+    }
+  }
   // Chốt an toàn: không bao giờ ra ngoài khung lưới.
   b.x = Math.max(FX0 - GOAL_DEPTH + BALL_R, Math.min(FX1 + GOAL_DEPTH - BALL_R, b.x));
   b.y = Math.max(FY0 + BALL_R, Math.min(FY1 - BALL_R, b.y));
@@ -324,7 +355,7 @@ export function stepWorld(w: World, inp: PInput[]): StepOut {
     const q = inp[i] ?? NO_INPUT;
     const [dx, dy] = normDir(q.dx, q.dy);
     const moving = dx !== 0 || dy !== 0;
-    p.spr = q.sprint && moving && p.st > 0;
+    p.spr = q.sprint && moving && p.st > (p.spr ? 0 : STAMINA_RESUME);
     p.st = p.spr ? Math.max(0, p.st - STAMINA_DRAIN * dt) : Math.min(1, p.st + STAMINA_REGEN * dt);
     p.kcd = Math.max(0, p.kcd - TICK_MS);
     p.kick = Math.max(0, p.kick - TICK_MS);
