@@ -10,6 +10,7 @@ import { DuaThuIcon } from "./games/DuaThu.tsx";
 import { PhaoIcon } from "./games/Phao.tsx";
 import { BomIcon } from "./games/Bom.tsx";
 import { BongIcon } from "./games/Bong.tsx";
+import { SanSapIcon } from "./games/SanSap.tsx";
 import { net, useNet } from "./net.ts";
 
 export const COLORS = ["#ff5a4e", "#2f80ed", "#f5a623", "#17a673", "#9b51e0", "#e84393", "#00a8b5", "#8d6e63"];
@@ -112,6 +113,7 @@ export function GameIcon({ id }: { id: GameId }) {
         {id === "phao" && <PhaoIcon />}
         {id === "bom" && <BomIcon />}
         {id === "bong" && <BongIcon />}
+        {id === "sansap" && <SanSapIcon />}
       </svg>
     </div>
   );
