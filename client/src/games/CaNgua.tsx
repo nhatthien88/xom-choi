@@ -630,7 +630,7 @@ export function CaNgua({ view, room, me }: GameProps<CaNguaView>) {
                 />
                 {!previewTarget.kick && <circle r="5" fill={ringColor} stroke="#1f1a2e" strokeWidth="1.6" />}
                 {previewTarget.kick && (
-                  <g transform="translate(0, -24)">
+                  <g transform="translate(0, -24)" pointerEvents="none">
                     <rect x="-17" y="-9" width="34" height="17" rx="8.5" fill="#ff5a4e" stroke="#1f1a2e" strokeWidth="1.8" />
                     <text y="3.5" className="cangua-kick-tag">
                       ĐÁ!
