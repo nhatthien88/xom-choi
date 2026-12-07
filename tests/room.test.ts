@@ -431,4 +431,57 @@ describe("hardening", () => {
     for (let i = 0; i < 50; i++) guess(`new-${i}`);
     expect(guess("me")).toMatch(/thử nhiều quá/);
   });
+
+  it("lets the host lock the room against newcomers but not against people coming back", () => {
+    const lobby = new Lobby();
+    const a = new Bot(lobby, "An");
+    a.send({ t: "create", name: "An", token: a.token });
+    const b = new Bot(lobby, "Bình");
+    b.send({ t: "join", name: "Bình", token: b.token, code: a.room.code });
+    b.send({ t: "lock", on: true });
+    expect(a.room.locked).toBe(false);
+    a.send({ t: "lock", on: true });
+    expect(b.room.locked).toBe(true);
+    const c = new Bot(lobby, "Chi");
+    c.send({ t: "join", name: "Chi", token: c.token, code: a.room.code });
+    expect(c.errors.at(-1)).toMatch(/khóa/);
+    b.session.close();
+    const b2 = new Bot(lobby, "Bình", b.token);
+    b2.send({ t: "join", name: "Bình", token: b.token, code: a.room.code });
+    expect(b2.room?.you).toBe(b.id);
+    a.send({ t: "lock", on: false });
+    const c2 = new Bot(lobby, "Chi");
+    c2.send({ t: "join", name: "Chi", token: c.token, code: a.room.code });
+    expect(c2.room.players).toHaveLength(3);
+  });
+
+  it("lets only the host kick, and the kicked token stays out", () => {
+    const lobby = new Lobby();
+    const a = new Bot(lobby, "An");
+    a.send({ t: "create", name: "An", token: a.token });
+    const b = new Bot(lobby, "Bình");
+    b.send({ t: "join", name: "Bình", token: b.token, code: a.room.code });
+    const c = new Bot(lobby, "Chi");
+    c.send({ t: "join", name: "Chi", token: c.token, code: a.room.code });
+    b.send({ t: "kick", id: c.id });
+    b.send({ t: "kick", id: a.id });
+    expect(a.room.players).toHaveLength(3);
+    a.send({ t: "kick", id: a.id });
+    a.send({ t: "kick", id: c.id });
+    expect(c.left).toBe(true);
+    expect(a.room.players.map((p) => p.name)).toEqual(["An", "Bình"]);
+    const heard = a.chat.length;
+    c.send({ t: "chat", text: "vẫn ở đây" });
+    expect(a.chat.length).toBe(heard);
+    const c2 = new Bot(lobby, "Chi", c.token);
+    c2.send({ t: "join", name: "Chi", token: c.token, code: a.room.code });
+    expect(c2.errors.at(-1)).toMatch(/mời ra/);
+  });
+
+  it("keeps a running game going when a seated player is kicked", () => {
+    const { bots, host } = table(3, "baucua");
+    host.send({ t: "kick", id: bots[2].id });
+    expect(host.room.players).toHaveLength(2);
+    expect(host.room.playing).toBe(true);
+  });
 });

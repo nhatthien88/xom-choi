@@ -112,8 +112,13 @@ function RoomScreen() {
       <header className="top">
         <div className="logo small">Xóm<span>Chơi</span></div>
         <button className="codechip" onClick={copy} title="Copy link mời">
-          Phòng <b>{room.code}</b> <em>{copied ? "Đã copy link" : "Copy link mời"}</em>
+          {room.locked && "🔒 "}Phòng <b>{room.code}</b> <em>{copied ? "Đã copy link" : "Copy link mời"}</em>
         </button>
+        {room.host === me && (
+          <button className="btn small ghost" onClick={() => net.send({ t: "lock", on: !room.locked })} title={room.locked ? "Cho người mới vào lại" : "Không nhận người mới"}>
+            {room.locked ? "Mở khóa" : "Khóa phòng"}
+          </button>
+        )}
         {room.host === me && room.playing && (
           <button className="btn small" onClick={() => confirm("Dừng ván đang chơi?") && net.send({ t: "end" })}>Dừng ván</button>
         )}
@@ -179,6 +184,16 @@ function Players({ room }: { room: RoomInfo }) {
           {p.id === room.host && <span className="tag">Chủ phòng</span>}
           {!p.online && <span className="tag gray">Vắng</span>}
           <span className="score">{p.score}</span>
+          {room.you === room.host && p.id !== room.you && (
+            <button
+              className="kick"
+              title={`Mời ${p.name} ra khỏi phòng`}
+              aria-label={`Mời ${p.name} ra khỏi phòng`}
+              onClick={() => confirm(`Mời ${p.name} ra khỏi phòng? Người này sẽ không vào lại được.`) && net.send({ t: "kick", id: p.id })}
+            >
+              ✕
+            </button>
+          )}
         </li>
       ))}
     </ul>
