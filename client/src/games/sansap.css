@@ -22,3 +22,6 @@
   .ss-board li { padding: 0 8px 0 1px; font-size: 12px; }
   .ss-board li img { width: 22px; height: 22px; }
 }
+
+/* Minimap Sàn sập cao hơn của Chuyền bom: đẩy nút chat xuống dưới minimap. */
+body.ss-active.bom-play-active .chat-toggle.fab { top: 160px; }

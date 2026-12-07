@@ -500,6 +500,8 @@ export class SanSapGame implements Game {
     p.moving = false;
     p.outTick = this.tick;
     this.host.emit({ k: "out", id: p.id, x: Math.round(p.x), y: Math.round(p.y) });
+    // Hiếm (tối đa 8 lần mỗi vòng) nên gửi lại view để chip/ghi chú/nút điều khiển cập nhật ngay.
+    this.host.update();
   }
 
   private endRound(winner?: P) {
