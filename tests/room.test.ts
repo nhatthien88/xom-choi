@@ -288,9 +288,12 @@ describe("room edge cases", () => {
     const b = join(lobby, "Bình", a.room.code);
     // A stranger who just found the code does not get the room straight away.
     expect(b.room.host).toBe(a.id);
+    b.session.close();
+    const again = join(lobby, "Bình", a.room.code, b.token);
+    expect(again.room.host).toBe(a.id);
     vi.advanceTimersByTime(61_000);
-    b.send({ t: "chat", text: "có ai không" });
-    expect(b.room.host).toBe(b.id);
+    again.send({ t: "chat", text: "có ai không" });
+    expect(again.room.host).toBe(again.id);
   });
 
   it("lets a newcomer take the place of someone who went away from a full lobby", () => {

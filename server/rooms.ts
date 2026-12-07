@@ -22,6 +22,7 @@ interface Player {
   since: number;
   /** When the player's connection went away. */
   awaySince: number;
+  joinedAt: number;
 }
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -79,7 +80,6 @@ export class Room {
 
   join(token: string, name: string, conn: Conn): Player | string {
     let p = this.players.find((x) => x.token === token);
-    const returning = !!p;
     if (!p && this.players.length >= MAX_ROOM) {
       // Someone who went away and is not in the running round gives up the place.
       const away = this.players.find((x) => !x.conn && Date.now() - x.awaySince >= AWAY_EVICT_MS && !(this.playing && this.seats.includes(x.id)));
@@ -96,12 +96,12 @@ export class Room {
       if (name) p.name = this.uniqueName(name, p);
     } else {
       name = this.uniqueName(name);
-      p = { id: randomBytes(6).toString("hex"), token, name, score: 0, conn, chatTimes: [], acts: ACT_BURST, actsAt: Date.now(), since: this.chatSeq, awaySince: 0 };
+      p = { id: randomBytes(6).toString("hex"), token, name, score: 0, conn, chatTimes: [], acts: ACT_BURST, actsAt: Date.now(), since: this.chatSeq, awaySince: 0, joinedAt: Date.now() };
       this.players.push(p);
       if (!this.hostId) this.hostId = p.id;
       this.say(`${p.name} vào phòng.`);
     }
-    this.claimHost(p, returning);
+    this.claimHost(p);
     if (this.reaper) clearTimeout(this.reaper);
     this.reaper = null;
     this.sendRoom();
@@ -119,11 +119,11 @@ export class Room {
     }
   }
 
-  /** Someone who was here before gets a room with an absent host at once; a newcomer only after a while. */
-  private claimHost(p: Player, returning: boolean) {
+  /** Someone who was here before the host left gets the room at once; anyone else only after a while. */
+  private claimHost(p: Player) {
     const h = this.find(this.hostId);
     if (h?.conn || h === p) return false;
-    if (h && !returning && Date.now() - h.awaySince < HOST_TAKEOVER_MS) return false;
+    if (h && p.joinedAt >= h.awaySince && Date.now() - h.awaySince < HOST_TAKEOVER_MS) return false;
     this.hostId = p.id;
     return true;
   }
@@ -169,7 +169,7 @@ export class Room {
   }
 
   handle(p: Player, m: C2S) {
-    if (this.claimHost(p, false)) {
+    if (this.claimHost(p)) {
       this.sendRoom();
       this.sendState();
     }
