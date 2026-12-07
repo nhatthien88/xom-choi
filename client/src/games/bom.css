@@ -66,6 +66,7 @@
   .bom-rotate { position: fixed; inset: 0; z-index: 60; background: rgba(31, 26, 46, .94); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; }
   .bom-rotate h2 { font-size: 22px; font-weight: 800; }
   .bom-rotate p { font-size: 14px; opacity: .85; max-width: 300px; }
+  .bom-rotate .btn.ghost { color: #fff; border-color: #fff; background: transparent; }
 }
 
 @media (max-width: 640px) {

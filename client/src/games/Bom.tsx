@@ -38,9 +38,14 @@ function preload(map: BomView["map"]) {
   for (const u of list) img(u);
 }
 
+let enteredFullscreen = false;
+
 async function landscapeFullscreen() {
   try {
-    if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+      enteredFullscreen = true;
+    }
   } catch {
     // Trình duyệt chặn thì thôi.
   }
@@ -50,6 +55,16 @@ async function landscapeFullscreen() {
   } catch {
     // iOS Safari không khóa được hướng màn hình.
   }
+}
+
+function leaveFullscreen() {
+  try {
+    screen.orientation?.unlock?.();
+  } catch {
+    // Không khóa thì thôi.
+  }
+  if (enteredFullscreen && document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
+  enteredFullscreen = false;
 }
 
 const isTouch = () => !!window.matchMedia?.("(pointer: coarse)").matches;
@@ -70,7 +85,10 @@ export function Bom(props: GameProps<BomView>) {
   const playing = props.view.phase !== "setup";
   useEffect(() => {
     document.body.classList.add("bom-active");
-    return () => document.body.classList.remove("bom-active", "bom-play-active");
+    return () => {
+      document.body.classList.remove("bom-active", "bom-play-active");
+      leaveFullscreen();
+    };
   }, []);
   useEffect(() => {
     document.body.classList.toggle("bom-play-active", playing);
@@ -169,6 +187,7 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
   const shakeRef = useRef(0);
   const [holder, setHolder] = useState<number>(view.snap.h);
   const [showResult, setShowResult] = useState(false);
+  const [rotateOff, setRotateOff] = useState(false);
 
   // Snapshot và sự kiện từ server.
   useEffect(() => {
@@ -212,7 +231,7 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
   useEffect(() => {
     if (meIdx < 0) return;
     const keys = new Set<string>();
-    const typing = () => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "");
+    const typing = () => /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(document.activeElement?.tagName ?? "");
     const update = () => {
       const n = netRef.current!;
       const dx = (keys.has("right") ? 1 : 0) - (keys.has("left") ? 1 : 0);
@@ -229,7 +248,7 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
         e.preventDefault();
         keys.add(k);
         update();
-      } else if (e.code === "Space") {
+      } else if (e.code === "Space" && viewRef.current.phase !== "over") {
         e.preventDefault();
         if (!e.repeat) netRef.current!.dashWant = true;
       }
@@ -568,18 +587,23 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
   const winner = view.result?.[0] ? view.players.find((p) => p.id === view.result![0].id) : undefined;
   return (
     <div className="bom-play">
-      <div className="bom-rotate" role="dialog" aria-label="Xoay ngang điện thoại">
-        <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="3.5">
-          <rect x="18" y="10" width="28" height="44" rx="6" />
-          <path d="M48 22a16 16 0 0 1 6 16" strokeLinecap="round" />
-          <path d="M54 32v6h-6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <h2>Xoay ngang điện thoại để chơi</h2>
-        <p>Chuyền bom chơi trên màn hình ngang cho dễ chạy và lướt.</p>
-        <button className="btn primary" onClick={() => void landscapeFullscreen()}>
-          Mở toàn màn hình ngang
-        </button>
-      </div>
+      {!rotateOff && view.phase !== "over" && (
+        <div className="bom-rotate" role="dialog" aria-label="Xoay ngang điện thoại">
+          <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="3.5">
+            <rect x="18" y="10" width="28" height="44" rx="6" />
+            <path d="M48 22a16 16 0 0 1 6 16" strokeLinecap="round" />
+            <path d="M54 32v6h-6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <h2>Xoay ngang điện thoại để chơi</h2>
+          <p>Chuyền bom chơi trên màn hình ngang cho dễ chạy và lướt.</p>
+          <button className="btn primary" onClick={() => void landscapeFullscreen()}>
+            Mở toàn màn hình ngang
+          </button>
+          <button className="btn ghost" onClick={() => setRotateOff(true)}>
+            Xem màn dọc
+          </button>
+        </div>
+      )}
       <div className="bom-hud">
         <div className="bom-chips">
           {view.players.map((p, i) => (
