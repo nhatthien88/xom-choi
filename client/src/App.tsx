@@ -205,12 +205,19 @@ function Chat({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const unread = chat.filter((m) => m.kind === "user" && m.id > seen).length;
   return (
     <section className="chat">
-      <button className="chat-toggle" onClick={onToggle} aria-expanded={open}>
-        <b>Chat</b>
-        {unread > 0 && <span className="unread">{unread}</span>}
-        <span className="peek">{!open && last ? (last.kind === "user" ? `${last.name}: ${last.text}` : last.text) : ""}</span>
-        <span className="chev">{open ? "Thu gọn ▾" : "Mở ▴"}</span>
-      </button>
+      {open ? (
+        <button className="chat-toggle" onClick={onToggle} aria-expanded>
+          <b>Chat</b>
+          <span className="chev">Thu gọn ▾</span>
+        </button>
+      ) : (
+        <button className="chat-toggle fab" onClick={onToggle} aria-expanded={false} aria-label="Mở chat">
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+            <path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-4.5 3.5V17H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" fill="currentColor" />
+          </svg>
+          {unread > 0 && <span className="unread">{unread > 99 ? "99+" : unread}</span>}
+        </button>
+      )}
       <div className="msgs" ref={box}>
         {chat.map((m) =>
           m.kind === "user" ? (

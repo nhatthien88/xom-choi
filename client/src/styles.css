@@ -212,10 +212,9 @@ input:focus { box-shadow: 0 0 0 3px var(--yellow); }
   .layout.chat-min { grid-template-rows: minmax(0, 1fr) auto; }
   .chat-min .msgs, .chat-min .chat form { display: none; }
   .chat-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 12px; font: inherit; font-size: 14px; color: inherit; background: var(--paper); border: 0; border-bottom: 2.5px solid var(--line); cursor: pointer; text-align: left; }
-  .chat-min .chat-toggle { border-bottom: 0; }
-  .chat-toggle .unread { background: var(--red); color: #fff; font-weight: 800; font-size: 12px; border-radius: 99px; padding: 0 7px; }
-  .chat-toggle .peek { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-  .chat-toggle .chev { flex: none; font-weight: 700; color: var(--muted); font-size: 13px; }
+  .chat-toggle .chev { margin-left: auto; font-weight: 700; color: var(--muted); font-size: 13px; }
+  .chat-toggle.fab { position: fixed; right: 14px; bottom: 72px; z-index: 30; width: 54px; height: 54px; padding: 0; justify-content: center; border-radius: 50%; color: #fff; background: var(--red); border: 2.5px solid var(--line); box-shadow: 0 3px 0 var(--line); }
+  .chat-toggle.fab .unread { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; line-height: 18px; text-align: center; background: #fff; color: var(--red); font-weight: 800; font-size: 12px; border: 2px solid var(--line); border-radius: 99px; padding: 0 4px; }
   .stage { padding: 10px; }
   .codechip em { display: none; }
   .pcard { width: 44px; height: 64px; font-size: 16px; }
