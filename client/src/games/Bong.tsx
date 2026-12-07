@@ -351,7 +351,7 @@ function BongPlay({ view, room, me }: GameProps<BongView>) {
         e.preventDefault();
         keys.add(k);
         update();
-      } else if (e.code === "Space" || e.code === "KeyX" || e.code === "KeyK") {
+      } else if ((e.code === "Space" || e.code === "KeyX" || e.code === "KeyK") && viewRef.current.phase !== "over") {
         e.preventDefault();
         if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
         if (!e.repeat) netRef.current!.pressKick(true);
