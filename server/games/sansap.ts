@@ -2,16 +2,17 @@ import type { Ranked } from "../../shared/protocol.ts";
 import { SKIN_IDS, type SkinId } from "./bom-maps.ts";
 import {
   type Board,
-  boardRadius,
+  CRACK_AFTER_MS,
   crackGapMs,
   FALL_MS,
-  FAST_AFTER_MS,
-  LAYERS,
+  GRACE_MS,
+  layerRadii,
   makeBoard,
   type MoveState,
   normDir,
   PLAYER_COLORS,
   PLAYER_R,
+  PUSH_SHARE,
   stepMove,
   T_GONE,
   T_OK,
@@ -36,7 +37,7 @@ const MAX_CATCHUP = 5;
 /**
  * Snapshot nhẹ gửi qua `host.emit` 15 lần/giây.
  * `p[i]` theo thứ tự người ngồi: [x, y, hướng, cờ, tầng, bay còn lại ms, hồi nhảy ms, rơi còn lại ms, seq đã nhận, số bước đã chạy với seq đó].
- * Tầng: 0 trên cùng, 3 là đã rơi khỏi tầng cuối. Cờ: 1 còn sống, 2 đang chạy, 4 còn kết nối, 8 đang rơi.
+ * Tầng: 0 trên cùng, bằng số tầng là đã rơi khỏi tầng cuối. Cờ: 1 còn sống, 2 đang chạy, 4 còn kết nối, 8 đang rơi.
  * `d`: các ô vừa đổi trạng thái kể từ snapshot trước, từng bộ ba [tầng, chỉ số ô, trạng thái].
  */
 export interface SanSapSnap {
@@ -78,8 +79,8 @@ export interface SanSapView {
   themePick: ThemeId | "random";
   rounds: number;
   round: number;
-  /** Bán kính bàn (số ô). */
-  board: number;
+  /** Bán kính từng tầng (số ô), tầng 0 trên cùng. */
+  radii: number[];
   players: SanSapPlayerView[];
   /** Mỗi tầng một chuỗi, mỗi ký tự là trạng thái một ô ("0" nguyên, "1" sắp sập, "2" đã sập). */
   tiles: string[];
@@ -115,7 +116,8 @@ interface P extends MoveState {
 export class SanSapGame implements Game {
   phase: SanSapPhase = "setup";
   players: P[];
-  board: Board;
+  /** Mỗi tầng một bàn lục giác, tầng dưới rộng hơn. */
+  boards: Board[];
   themeId: ThemeId = "banhkem";
   themePick: ThemeId | "random" = "random";
   rounds = 3;
@@ -164,10 +166,14 @@ export class SanSapGame implements Game {
       wins: 0,
       placeSum: 0,
     }));
-    this.board = makeBoard(boardRadius(seats.length));
+    this.boards = layerRadii(seats.length).map(makeBoard);
     this.resetTiles();
     this.placeAtSpawns();
     this.setupTimer.set(SETUP_MS, () => this.begin());
+  }
+
+  get layers() {
+    return this.boards.length;
   }
 
   get now() {
@@ -190,7 +196,7 @@ export class SanSapGame implements Game {
       themePick: this.themePick,
       rounds: this.rounds,
       round: this.round,
-      board: this.board.n,
+      radii: this.boards.map((b) => b.n),
       players: this.players.map((p) => ({
         id: p.id,
         name: p.name,
@@ -290,23 +296,23 @@ export class SanSapGame implements Game {
   }
 
   private resetTiles() {
-    const n = this.board.tiles.length;
-    this.tiles = Array.from({ length: LAYERS }, () => new Uint8Array(n));
-    this.collapseAt = Array.from({ length: LAYERS }, () => new Float64Array(n));
+    this.tiles = this.boards.map((b) => new Uint8Array(b.tiles.length));
+    this.collapseAt = this.boards.map((b) => new Float64Array(b.tiles.length));
     this.delta = [];
   }
 
   /** Điểm xuất phát: một vòng tròn trên tầng trên cùng, mỗi người một ô. */
   spawnPoints(n: number): [number, number][] {
-    const R = this.board.halfW * (n <= 4 ? 0.45 : 0.55);
+    const top = this.boards[0];
+    const R = top.halfW * (n <= 4 ? 0.45 : 0.55);
     const used = new Set<number>();
     const out: [number, number][] = [];
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-      let idx = this.board.at(Math.cos(a) * R, Math.sin(a) * R);
-      if (used.has(idx) || idx < 0) idx = this.board.tiles.findIndex((_, k) => !used.has(k));
+      let idx = top.at(Math.cos(a) * R, Math.sin(a) * R);
+      if (used.has(idx) || idx < 0) idx = top.tiles.findIndex((_, k) => !used.has(k));
       used.add(idx);
-      const t = this.board.tiles[idx];
+      const t = top.tiles[idx];
       out.push([t.x, t.y]);
     }
     return out;
@@ -377,7 +383,7 @@ export class SanSapGame implements Game {
       if (now >= this.phaseEnd - 1e-6) {
         this.phase = "run";
         this.roundStart = now;
-        this.nextCrack = now + FAST_AFTER_MS;
+        this.nextCrack = now + CRACK_AFTER_MS;
         this.phaseEnd = 0;
         this.host.update();
       }
@@ -414,8 +420,9 @@ export class SanSapGame implements Game {
       p.jumpReq = false;
       p.moving = Math.hypot(p.x - x0, p.y - y0) > 0.5;
     }
-    // Va nhau: đẩy nhau ra, chia đều phần chồng lên nhau.
-    const act = this.players.filter((p) => p.alive && p.fallT <= 0);
+    // Va nhau (cùng tầng, cùng chạm đất): tách nhau ra. Người lao vào tự chịu phần lớn, người đứng yên chỉ bị đẩy nhẹ.
+    const act = this.players.filter((p) => p.alive && p.fallT <= 0 && p.jumpT <= 0);
+    const dir = (p: P) => (p.moving && this.host.online(p.id) ? [p.dx, p.dy] : [0, 0]);
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < act.length; i++) {
         for (let j = i + 1; j < act.length; j++) {
@@ -431,11 +438,19 @@ export class SanSapGame implements Game {
             const ang = ((i * 7 + j * 13) % 16) * (Math.PI / 8);
             [dx, dy, d] = [Math.cos(ang), Math.sin(ang), 1];
           }
-          const push = (min - d) / 2;
-          a.x -= (dx / d) * push;
-          a.y -= (dy / d) * push;
-          b.x += (dx / d) * push;
-          b.y += (dy / d) * push;
+          const nx = dx / d;
+          const ny = dy / d;
+          const [ax, ay] = dir(a);
+          const [bx, by] = dir(b);
+          const wa = PUSH_SHARE + Math.max(0, ax * nx + ay * ny);
+          const wb = PUSH_SHARE + Math.max(0, -(bx * nx + by * ny));
+          const over = min - d;
+          const ka = (over * wa) / (wa + wb);
+          const kb = over - ka;
+          a.x -= nx * ka;
+          a.y -= ny * ka;
+          b.x += nx * kb;
+          b.y += ny * kb;
         }
       }
     }
@@ -446,29 +461,30 @@ export class SanSapGame implements Game {
       if (p.fallT > 1e-6) continue;
       p.fallT = 0;
       p.layer++;
-      if (p.layer >= LAYERS) this.eliminate(p);
+      if (p.layer >= this.layers) this.eliminate(p);
     }
     // Chạm đất: đứng trên ô thì ô bắt đầu sập, đứng trên lỗ thì rơi.
     const warn = warnMs(elapsed);
+    const grace = elapsed < GRACE_MS;
     for (const p of this.players) {
       if (!p.alive || p.fallT > 0 || p.jumpT > 0) continue;
-      const i = this.board.at(p.x, p.y);
+      const i = this.boards[p.layer].at(p.x, p.y);
       const st = i < 0 ? T_GONE : this.tiles[p.layer][i];
       if (st === T_GONE) {
         p.fallT = FALL_MS;
         p.moving = false;
-      } else if (st === T_OK) {
+      } else if (st === T_OK && !grace) {
         this.setTile(p.layer, i, T_WARN);
         this.collapseAt[p.layer][i] = now + warn;
       }
     }
     // Ô tự nứt khi vòng kéo dài.
-    if (elapsed >= FAST_AFTER_MS && now >= this.nextCrack - 1e-6) {
+    if (elapsed >= CRACK_AFTER_MS && now >= this.nextCrack - 1e-6) {
       this.nextCrack = now + crackGapMs(elapsed);
       this.randomCrack(now + warn);
     }
     // Ô sập.
-    for (let l = 0; l < LAYERS; l++) {
+    for (let l = 0; l < this.layers; l++) {
       const t = this.tiles[l];
       const c = this.collapseAt[l];
       for (let i = 0; i < t.length; i++) if (t[i] === T_WARN && now >= c[i] - 1e-6) this.setTile(l, i, T_GONE);
@@ -479,7 +495,7 @@ export class SanSapGame implements Game {
 
   /** Nứt một ô ngẫu nhiên, ưu tiên tầng đang có người đứng. */
   private randomCrack(at: number) {
-    const layers = [...new Set(this.alive().map((p) => Math.min(LAYERS - 1, p.layer)))];
+    const layers = [...new Set(this.alive().map((p) => Math.min(this.layers - 1, p.layer)))];
     shuffle(layers, this.host.rng);
     for (const l of layers) {
       const ok: number[] = [];
@@ -494,7 +510,7 @@ export class SanSapGame implements Game {
 
   private eliminate(p: P) {
     p.alive = false;
-    p.layer = LAYERS;
+    p.layer = this.layers;
     p.fallT = 0;
     p.jumpT = 0;
     p.moving = false;

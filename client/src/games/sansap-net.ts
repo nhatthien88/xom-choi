@@ -1,6 +1,6 @@
 // Netcode phía client của Sàn sập (cùng cách làm với Chuyền bom): tự đoán chuyển động của mình rồi hòa giải
 // theo snapshot, người khác thì nội suy giữa các snapshot. Trạng thái ô nhận theo kiểu delta.
-import { FALL_MS, jumpZ, LAYERS, type MoveState, stepMove, T_GONE, T_OK, TICK_MS } from "../../../server/games/sansap-sim.ts";
+import { FALL_MS, jumpZ, type MoveState, stepMove, T_GONE, T_OK, TICK_MS } from "../../../server/games/sansap-sim.ts";
 import { F_ALIVE, F_FALL, type SanSapSnap } from "../../../server/games/sansap.ts";
 
 /** Gửi input tối đa 20 lần/giây. */
@@ -22,7 +22,7 @@ export interface Pose {
   y: number;
   face: number;
   flags: number;
-  /** Tầng kèm phần đã rơi: 0.5 là đang rơi giữa tầng 0 và tầng 1, 3 là đã rơi khỏi tầng cuối. */
+  /** Tầng kèm phần đã rơi: 0.5 là đang rơi giữa tầng 0 và tầng 1, bằng số tầng là đã rơi khỏi tầng cuối. */
   depth: number;
   /** Độ cao khi nhảy. */
   z: number;
@@ -31,16 +31,18 @@ export interface Pose {
 
 const depthOf = (e: number[]) => (e[3] & F_FALL ? e[4] + 1 - Math.max(0, e[7]) / FALL_MS : e[4]);
 
-/** Trạng thái các ô phía client. */
+/** Trạng thái các ô phía client, mỗi tầng một mảng (tầng dưới nhiều ô hơn). */
 export class TileStore {
   round = -1;
   tick = -1;
   st: Uint8Array[] = [];
   /** Lúc (performance.now) ô đổi trạng thái gần nhất. */
   at: Float64Array[] = [];
+  /** Tăng mỗi khi nạp lại cả bàn (vòng mới, bản đầy đủ từ `view`): renderer vẽ lại cache các tầng. */
+  ver = 0;
   constructor(
-    public size: number,
-    private onChange?: (layer: number, i: number, st: number) => void,
+    public sizes: number[],
+    private onChange?: (layer: number, i: number, st: number, prev: number) => void,
   ) {
     this.reset(0);
   }
@@ -48,8 +50,9 @@ export class TileStore {
   private reset(round: number) {
     this.round = round;
     this.tick = -1;
-    this.st = Array.from({ length: LAYERS }, () => new Uint8Array(this.size));
-    this.at = Array.from({ length: LAYERS }, () => new Float64Array(this.size));
+    this.st = this.sizes.map((n) => new Uint8Array(n));
+    this.at = this.sizes.map((n) => new Float64Array(n));
+    this.ver++;
   }
 
   /** Bản đầy đủ từ `view`. Chỉ dùng khi mới hơn những gì đã có. */
@@ -58,15 +61,20 @@ export class TileStore {
     if (round > this.round) this.reset(round);
     if (tick <= this.tick) return;
     this.tick = tick;
+    let changed = false;
     tiles.forEach((s, l) => {
-      for (let i = 0; i < s.length && i < this.size; i++) {
+      const st = this.st[l];
+      if (!st) return;
+      for (let i = 0; i < s.length && i < st.length; i++) {
         const v = s.charCodeAt(i) - 48;
-        if (this.st[l][i] !== v) {
-          this.st[l][i] = v;
+        if (st[i] !== v) {
+          st[i] = v;
           this.at[l][i] = now;
+          changed = true;
         }
       }
     });
+    if (changed) this.ver++;
   }
 
   delta(round: number, tick: number, d: number[], now: number) {
@@ -75,15 +83,17 @@ export class TileStore {
     this.tick = Math.max(this.tick, tick);
     for (let k = 0; k + 2 < d.length; k += 3) {
       const [l, i, v] = [d[k], d[k + 1], d[k + 2]];
-      if (!this.st[l] || i < 0 || i >= this.size || this.st[l][i] === v) continue;
-      this.st[l][i] = v;
+      const st = this.st[l];
+      if (!st || i < 0 || i >= st.length || st[i] === v) continue;
+      const prev = st[i];
+      st[i] = v;
       this.at[l][i] = now;
-      this.onChange?.(l, i, v);
+      this.onChange?.(l, i, v, prev);
     }
   }
 
   solid(layer: number, i: number) {
-    return i >= 0 && layer >= 0 && layer < LAYERS && this.st[layer][i] !== T_GONE;
+    return i >= 0 && layer >= 0 && layer < this.st.length && i < this.st[layer].length && this.st[layer][i] !== T_GONE;
   }
 
   ok(layer: number, i: number) {
