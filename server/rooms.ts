@@ -157,6 +157,8 @@ export class Room {
   private kick(id: unknown) {
     const p = this.players.find((x) => x.id === id);
     if (!p || p.id === this.hostId) return;
+    // Games keep showing everyone they started with, so a seat only empties between rounds.
+    if (this.playing && this.seats.includes(p.id)) throw new Error("Đợi hết ván mới mời được người đang chơi.");
     this.banned.add(p.token);
     p.conn?.send({ t: "err", msg: "Chủ phòng đã mời bạn ra khỏi phòng." });
     p.conn?.send({ t: "left" });
@@ -164,7 +166,6 @@ export class Room {
     p.conn = null;
     this.players = this.players.filter((x) => x !== p);
     this.say(`${p.name} đã bị mời ra khỏi phòng.`);
-    if (this.playing && this.seats.includes(p.id)) this.game?.presence?.();
     this.afterGone(p);
   }
 
@@ -406,7 +407,8 @@ export class Lobby {
           player = r;
           return;
         }
-        if (!room || !player) return;
+        // A tab replaced by a newer one, or a kicked player, no longer speaks for the player.
+        if (!room || !player || player.conn !== conn) return;
         room.handle(player, m);
         if (m.t === "leave") room = player = null;
       },

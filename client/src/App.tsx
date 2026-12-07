@@ -189,7 +189,7 @@ function Players({ room }: { room: RoomInfo }) {
           {p.id === room.host && <span className="tag">Chủ phòng</span>}
           {!p.online && <span className="tag gray">Vắng</span>}
           <span className="score">{p.score}</span>
-          {room.you === room.host && p.id !== room.you && (
+          {room.you === room.host && p.id !== room.you && !(room.playing && room.seats.includes(p.id)) && (
             <button
               className="kick"
               title={`Mời ${p.name} ra khỏi phòng`}

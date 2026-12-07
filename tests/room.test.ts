@@ -478,10 +478,27 @@ describe("hardening", () => {
     expect(c2.errors.at(-1)).toMatch(/mời ra/);
   });
 
-  it("keeps a running game going when a seated player is kicked", () => {
+  it("kicks a seated player only once the round is over", () => {
     const { bots, host } = table(3, "baucua");
     host.send({ t: "kick", id: bots[2].id });
+    expect(host.errors.at(-1)).toMatch(/hết ván/);
+    expect(host.room.players).toHaveLength(3);
+    host.send({ t: "end" });
+    host.send({ t: "kick", id: bots[2].id });
     expect(host.room.players).toHaveLength(2);
-    expect(host.room.playing).toBe(true);
+  });
+
+  it("ignores a tab that another tab of the same player replaced", () => {
+    const lobby = new Lobby();
+    const a = new Bot(lobby, "An");
+    a.send({ t: "create", name: "An", token: a.token });
+    const b = new Bot(lobby, "Bình");
+    b.send({ t: "join", name: "Bình", token: b.token, code: a.room.code });
+    const a2 = new Bot(lobby, "An", a.token);
+    a2.send({ t: "join", name: "An", token: a.token, code: a.room.code });
+    a.send({ t: "lock", on: true });
+    a.send({ t: "kick", id: b.id });
+    expect(a2.room.locked).toBe(false);
+    expect(a2.room.players).toHaveLength(2);
   });
 });
