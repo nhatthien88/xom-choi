@@ -40,7 +40,7 @@ function preload(map: BomView["map"]) {
 
 let enteredFullscreen = false;
 
-async function landscapeFullscreen() {
+export async function landscapeFullscreen() {
   try {
     if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
       await document.documentElement.requestFullscreen();
@@ -57,7 +57,7 @@ async function landscapeFullscreen() {
   }
 }
 
-function leaveFullscreen() {
+export function leaveFullscreen() {
   try {
     screen.orientation?.unlock?.();
   } catch {
@@ -67,11 +67,11 @@ function leaveFullscreen() {
   enteredFullscreen = false;
 }
 
-const isTouch = () => !!window.matchMedia?.("(pointer: coarse)").matches;
+export const isTouch = () => !!window.matchMedia?.("(pointer: coarse)").matches;
 /** Điện thoại xoay ngang: zoom theo người chơi. */
 const isCompact = () => window.innerHeight <= 500 || isTouch();
 
-function useCompact() {
+export function useCompact() {
   const [c, setC] = useState(isCompact);
   useEffect(() => {
     const f = () => setC(isCompact());

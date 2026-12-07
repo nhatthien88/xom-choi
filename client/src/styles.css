@@ -68,7 +68,7 @@ input:focus { box-shadow: 0 0 0 3px var(--yellow); }
 .game p { font-size: 14px; color: var(--muted); }
 .g-draw .icon { background: #ffd6e8; } .g-tienlen .icon { background: #d6f5ef; } .g-cangua .icon { background: #ffe9a8; } .g-gianhdat .icon { background: #e0d8ff; }
 .g-baucua .icon { background: #ffd9c2; } .g-noitu .icon { background: #cfe4ff; }
-.g-vechung .icon { background: #ffe3f1; } .g-nuoithu .icon { background: #d8f3dc; } .g-duathu .icon { background: #fff0b8; } .g-phao .icon { background: #ffd6cc; } .g-bom .icon { background: #ffd8a8; }
+.g-vechung .icon { background: #ffe3f1; } .g-nuoithu .icon { background: #d8f3dc; } .g-duathu .icon { background: #fff0b8; } .g-phao .icon { background: #ffd6cc; } .g-bom .icon { background: #ffd8a8; } .g-sansap .icon { background: #d0ebff; }
 
 /* Room */
 .room { height: 100%; display: flex; flex-direction: column; }

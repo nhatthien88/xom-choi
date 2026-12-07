@@ -14,9 +14,10 @@ import { NuoiThu } from "./games/NuoiThu.tsx";
 import { DuaThu } from "./games/DuaThu.tsx";
 import { Phao } from "./games/Phao.tsx";
 import { Bom } from "./games/Bom.tsx";
+import { SanSap } from "./games/SanSap.tsx";
 import { net, useNet } from "./net.ts";
 
-const BOARDS: Record<GameId, React.ComponentType<GameProps<any>>> = { draw: Draw, tienlen: TienLen, cangua: CaNgua, gianhdat: GianhDat, typhu: TyPhu, masoi: MaSoi, baucua: BauCua, noitu: NoiTu, vechung: VeChung, nuoithu: NuoiThu, duathu: DuaThu, phao: Phao, bom: Bom };
+const BOARDS: Record<GameId, React.ComponentType<GameProps<any>>> = { draw: Draw, tienlen: TienLen, cangua: CaNgua, gianhdat: GianhDat, typhu: TyPhu, masoi: MaSoi, baucua: BauCua, noitu: NoiTu, vechung: VeChung, nuoithu: NuoiThu, duathu: DuaThu, phao: Phao, bom: Bom, sansap: SanSap };
 
 export function App() {
   const s = useNet();
@@ -88,7 +89,7 @@ function Home({ busy }: { busy: boolean }) {
   );
 }
 
-const LANDSCAPE_GAMES = new Set<GameId>(["phao", "bom"]);
+const LANDSCAPE_GAMES = new Set<GameId>(["phao", "bom", "sansap"]);
 
 function isCompactViewport() {
   return window.innerHeight <= 500 || !!window.matchMedia?.("(pointer: coarse)").matches;
