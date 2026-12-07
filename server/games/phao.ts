@@ -845,8 +845,6 @@ export class PhaoGame implements Game {
       (isTriple ? 0.55 : 1) *
       (isDouble ? 0.72 : 1);
 
-    const muzzleX = shooter.x + shooter.facing * 18;
-    const muzzleY = shooter.y - CHAR_CENTER_Y - 4;
     const baseSpeed = (power / 100) * spec.maxSpeed;
     const windAx = this.wind * WIND_ACCEL * spec.windFactor;
 
@@ -925,35 +923,43 @@ export class PhaoGame implements Game {
     };
 
     const fireVolley = (startMs: number) => {
+      const muzzleX = shooter.x + shooter.facing * 18;
+      const muzzleY = shooter.y - CHAR_CENTER_Y - 4;
       const angles = isTriple ? [angle - 5, angle, angle + 5] : [angle];
       let volleyEndMs = startMs;
 
-      for (const deg of angles) {
-        const rad = (deg * Math.PI) / 180;
-        const isNinjaUlt = usedUlt && shooter.charId === "ninja";
-        const isThomoUlt = usedUlt && shooter.charId === "thomo";
-        const isPhaoUlt = usedUlt && shooter.charId === "phaothu";
-        const isMuaUlt = usedUlt && shooter.charId === "muaten";
-        const isBangUlt = usedUlt && shooter.charId === "banggia";
+      const isNinjaUlt = usedUlt && shooter.charId === "ninja";
+      const isThomoUlt = usedUlt && shooter.charId === "thomo";
+      const isPhaoUlt = usedUlt && shooter.charId === "phaothu";
+      const isMuaUlt = usedUlt && shooter.charId === "muaten";
+      const isBangUlt = usedUlt && shooter.charId === "banggia";
 
-        const launchSpeed = isNinjaUlt
-          ? spec.maxSpeed * (0.48 + 0.52 * (power / 100))
-          : baseSpeed;
+      const launchSpeed = isNinjaUlt
+        ? spec.maxSpeed * (0.48 + 0.52 * (power / 100))
+        : baseSpeed;
 
-        const sim = simulateProjectile({
-          grid: this.grid,
-          players: this.players,
-          shooterId: shooter.id,
-          x0: muzzleX,
-          y0: muzzleY,
-          vx0: shooter.facing * launchSpeed * Math.cos(rad),
-          vy0: -launchSpeed * Math.sin(rad),
-          ax: isNinjaUlt ? 0 : windAx,
-          ay: isNinjaUlt ? 0 : GRAVITY,
-          drillDist: isThomoUlt ? DRILL_DIST : 0,
-        });
+      // Simulate all simultaneously-fired shells against current terrain/players before applying impacts,
+      // then resolve explosions in chronological order of impactMs.
+      const sims = angles
+        .map((deg) => {
+          const rad = (deg * Math.PI) / 180;
+          const sim = simulateProjectile({
+            grid: this.grid,
+            players: this.players,
+            shooterId: shooter.id,
+            x0: muzzleX,
+            y0: muzzleY,
+            vx0: shooter.facing * launchSpeed * Math.cos(rad),
+            vy0: -launchSpeed * Math.sin(rad),
+            ax: isNinjaUlt ? 0 : windAx,
+            ay: isNinjaUlt ? 0 : GRAVITY,
+            drillDist: isThomoUlt ? DRILL_DIST : 0,
+          });
+          return { sim, impactMs: startMs + sim.durMs };
+        })
+        .sort((a, b) => a.impactMs - b.impactMs);
 
-        const impactMs = startMs + sim.durMs;
+      for (const { sim, impactMs } of sims) {
         volleyEndMs = Math.max(volleyEndMs, impactMs);
 
         if (isFly) {
