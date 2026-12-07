@@ -579,46 +579,13 @@ export function CaNgua({ view, room, me }: GameProps<CaNguaView>) {
             </g>
           </g>
 
-          {/* Server-calculated destination preview path & target ring */}
+          {/* Server-calculated destination preview path (under horses) */}
           {previewPathPoints && previewTarget && activePreview !== null && mySeat >= 0 && (
-            <g>
-              <polyline
-                points={previewPathPoints}
-                className="cangua-preview-path"
-                stroke={previewTarget.kick ? "#ff5a4e" : HUES[view.colors[mySeat]]}
-              />
-              {(() => {
-                const [tx, ty] = spotPx(view.colors[mySeat], previewTarget.to, activePreview);
-                const ringColor = previewTarget.kick ? "#ff5a4e" : HUES[view.colors[mySeat]];
-                return (
-                  <g
-                    className="cangua-target"
-                    transform={`translate(${tx}, ${ty})`}
-                    onClick={() => {
-                      setPreviewH(null);
-                      net.act({ k: "move", h: activePreview });
-                    }}
-                  >
-                    <circle
-                      r="16"
-                      className="cangua-target-ring"
-                      fill={previewTarget.kick ? "rgba(255,90,78,0.28)" : "rgba(255,201,60,0.42)"}
-                      stroke={ringColor}
-                      strokeWidth="3.2"
-                    />
-                    <circle r="5" fill={ringColor} stroke="#1f1a2e" strokeWidth="1.6" />
-                    {previewTarget.kick && (
-                      <g transform="translate(0, -24)">
-                        <rect x="-17" y="-9" width="34" height="17" rx="8.5" fill="#ff5a4e" stroke="#1f1a2e" strokeWidth="1.8" />
-                        <text y="3.5" className="cangua-kick-tag">
-                          ĐÁ!
-                        </text>
-                      </g>
-                    )}
-                  </g>
-                );
-              })()}
-            </g>
+            <polyline
+              points={previewPathPoints}
+              className="cangua-preview-path"
+              stroke={previewTarget.kick ? "#ff5a4e" : HUES[view.colors[mySeat]]}
+            />
           )}
 
           {/* Horses */}
@@ -640,6 +607,39 @@ export function CaNgua({ view, room, me }: GameProps<CaNguaView>) {
               </g>
             );
           })}
+
+          {/* Clickable destination target marker (above horses so opponents never block capture clicks) */}
+          {previewTarget && activePreview !== null && mySeat >= 0 && (() => {
+            const [tx, ty] = spotPx(view.colors[mySeat], previewTarget.to, activePreview);
+            const ringColor = previewTarget.kick ? "#ff5a4e" : HUES[view.colors[mySeat]];
+            return (
+              <g
+                className="cangua-target"
+                transform={`translate(${tx}, ${ty})`}
+                onClick={() => {
+                  setPreviewH(null);
+                  net.act({ k: "move", h: activePreview });
+                }}
+              >
+                <circle
+                  r="17"
+                  className="cangua-target-ring"
+                  fill={previewTarget.kick ? "rgba(255,90,78,0.22)" : "rgba(255,201,60,0.42)"}
+                  stroke={ringColor}
+                  strokeWidth="3.2"
+                />
+                {!previewTarget.kick && <circle r="5" fill={ringColor} stroke="#1f1a2e" strokeWidth="1.6" />}
+                {previewTarget.kick && (
+                  <g transform="translate(0, -24)">
+                    <rect x="-17" y="-9" width="34" height="17" rx="8.5" fill="#ff5a4e" stroke="#1f1a2e" strokeWidth="1.8" />
+                    <text y="3.5" className="cangua-kick-tag">
+                      ĐÁ!
+                    </text>
+                  </g>
+                )}
+              </g>
+            );
+          })()}
         </svg>
 
         {view.result && (
