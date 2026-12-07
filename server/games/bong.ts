@@ -424,7 +424,7 @@ export class BongGame implements Game {
       }
     }
     const g = goalFor(this.world.b);
-    if (g >= 0) return this.scored(g);
+    if (g !== -1) return this.scored(g);
     this.timeLeft -= TICK_MS;
     if (this.timeLeft <= 1e-6 && !this.golden) {
       this.timeLeft = 0;

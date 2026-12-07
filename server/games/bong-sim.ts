@@ -488,7 +488,7 @@ export function stepWorld(w: World, inp: PInput[]): StepOut {
 }
 
 /** Bóng đã qua hẳn vạch vôi trong khung thành: trả về đội được tính bàn (0 Đỏ, 1 Xanh). */
-export function goalFor(b: BallState): 0 | 1 | -1 {
+export function goalFor(b: BallState): -1 | 0 | 1 {
   if (b.y <= GOAL_Y0 || b.y >= GOAL_Y1) return -1;
   if (b.x < FX0 - BALL_R) return 1;
   if (b.x > FX1 + BALL_R) return 0;
