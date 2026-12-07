@@ -1,5 +1,5 @@
-import { randomBytes } from "node:crypto";
-import { type C2S, type ChatMsg, GAMES, type GameId, MAX_ROOM, type RoomInfo, type S2C } from "../shared/protocol.ts";
+import { randomBytes, randomInt } from "node:crypto";
+import { type C2S, type ChatMsg, GAMES, type GameId, MAX_ROOM, ROOM_CODE_LEN, type RoomInfo, type S2C } from "../shared/protocol.ts";
 import { FACTORIES } from "./games/index.ts";
 import type { Game } from "./games/types.ts";
 
@@ -15,6 +15,11 @@ interface Player {
   score: number;
   conn: Conn | null;
   chatTimes: number[];
+  /** Actions this player may still send right now; refills over time. */
+  acts: number;
+  actsAt: number;
+  /** Chat from before this id was said before the player came in. */
+  since: number;
 }
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -23,6 +28,14 @@ const HISTORY = 50;
 const MAX_ROOMS = 2000;
 const CREATES_PER_MIN = 10;
 const MISSES_PER_MIN = 10;
+/** Addresses remembered for rate limits; beyond this the least recently seen are forgotten first. */
+const MAX_TRACKED = 10_000;
+/** Enough for smooth drawing and quick tapping, far too few to swamp a room. */
+const ACT_BURST = 80;
+const ACTS_PER_SEC = 40;
+
+/** Unpredictable numbers, so dice and shuffles cannot be worked out from earlier ones. */
+export const secureRandom = () => randomInt(2 ** 48 - 1) / (2 ** 48 - 1);
 
 const str = (s: unknown) => (typeof s === "string" ? s : "");
 const cleanName = (s: unknown) => str(s).replace(/\s+/g, " ").trim().slice(0, 16);
@@ -41,7 +54,9 @@ export class Room {
   constructor(
     readonly code: string,
     private onEmpty: () => void,
-    private rng: () => number = Math.random,
+    private rng: () => number = secureRandom,
+    /** Also allow the games that are hidden from players. */
+    private allGames = false,
   ) {}
 
   private find(id: string) {
@@ -56,7 +71,8 @@ export class Room {
       if (!away) return "Phòng đã đủ người.";
       this.players = this.players.filter((x) => x !== away);
     }
-    conn.send({ t: "history", msgs: this.history });
+    // Only someone who was already here gets the earlier chat back.
+    conn.send({ t: "history", msgs: p ? this.history.filter((m) => m.id > p!.since) : [] });
     if (p) {
       p.conn?.send({ t: "err", msg: "Bạn vừa vào phòng này ở một tab khác." });
       p.conn?.send({ t: "left" });
@@ -64,7 +80,7 @@ export class Room {
       p.conn = conn;
       if (name) p.name = name;
     } else {
-      p = { id: randomBytes(6).toString("hex"), token, name, score: 0, conn, chatTimes: [] };
+      p = { id: randomBytes(6).toString("hex"), token, name, score: 0, conn, chatTimes: [], acts: ACT_BURST, actsAt: Date.now(), since: this.chatSeq };
       this.players.push(p);
       if (!this.hostId) this.hostId = p.id;
       this.say(`${p.name} vào phòng.`);
@@ -131,7 +147,7 @@ export class Room {
         return this.chat(p, m.text);
       case "pick":
         if (!isHost || this.game) return;
-        if (!GAMES.some((g) => g.id === m.game)) return;
+        if (!GAMES.some((g) => g.id === m.game && (this.allGames || !g.hidden))) return;
         this.gameId = m.game;
         return this.sendRoom();
       case "start":
@@ -144,9 +160,18 @@ export class Room {
       case "leave":
         return this.leave(p);
       case "act":
-        if (!this.game || !this.playing) return;
+        if (!this.game || !this.playing || !this.allowAct(p)) return;
         return this.game.act(p.id, m.a);
     }
+  }
+
+  private allowAct(p: Player) {
+    const now = Date.now();
+    p.acts = Math.min(ACT_BURST, p.acts + ((now - p.actsAt) * ACTS_PER_SEC) / 1000);
+    p.actsAt = now;
+    if (p.acts < 1) return false;
+    p.acts--;
+    return true;
   }
 
   private start() {
@@ -164,10 +189,11 @@ export class Room {
       {
         update: () => this.sendState(),
         emit: (e, target) => {
+          const m: S2C = { t: "ev", e };
           for (const x of this.players) {
             if (target?.only && x.id !== target.only) continue;
             if (target?.except === x.id) continue;
-            x.conn?.send({ t: "ev", e });
+            x.conn?.send(m);
           }
         },
         say: (text, kind) => this.say(text, kind),
@@ -216,7 +242,8 @@ export class Room {
   private post(msg: ChatMsg) {
     this.history.push(msg);
     if (this.history.length > HISTORY) this.history.shift();
-    for (const x of this.players) x.conn?.send({ t: "chat", msg });
+    const m: S2C = { t: "chat", msg };
+    for (const x of this.players) x.conn?.send(m);
   }
 
   private sendRoom() {
@@ -246,13 +273,15 @@ export class Lobby {
   /** Recent room creations and wrong room codes per address. */
   private attempts = new Map<string, number[]>();
 
+  constructor(private opts: { allGames?: boolean } = {}) {}
+
   create(): Room {
     let code: string;
     do {
-      const b = randomBytes(4);
+      const b = randomBytes(ROOM_CODE_LEN);
       code = [...b].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join("");
     } while (this.rooms.has(code));
-    const room = new Room(code, () => this.rooms.delete(code));
+    const room = new Room(code, () => this.rooms.delete(code), secureRandom, this.opts.allGames);
     this.rooms.set(code, room);
     return room;
   }
@@ -266,8 +295,16 @@ export class Lobby {
   }
 
   private count(key: string) {
-    if (this.attempts.size > 10_000) this.attempts.clear();
-    this.attempts.set(key, [...(this.attempts.get(key) ?? []), Date.now()]);
+    const now = Date.now();
+    const list = [...(this.attempts.get(key) ?? []), now];
+    // Re-inserting keeps the map ordered from least to most recently seen.
+    this.attempts.delete(key);
+    // The first keys are the least recently seen, so dropping from the front costs nothing extra.
+    for (const k of this.attempts.keys()) {
+      if (this.attempts.size < MAX_TRACKED) break;
+      this.attempts.delete(k);
+    }
+    this.attempts.set(key, list);
   }
 
   /** One connection: the first message picks the room, the rest go to it. */

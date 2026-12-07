@@ -61,7 +61,7 @@ class Bot {
 }
 
 function table(n: number) {
-  const lobby = new Lobby();
+  const lobby = new Lobby({ allGames: true });
   const host = new Bot(lobby, "P0");
   host.send({ t: "create", name: "P0", token: host.token });
   const bots = [host];

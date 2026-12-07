@@ -6,21 +6,27 @@ export interface GameInfo {
   min: number;
   max: number;
   desc: string;
+  /** Kept in the code but not offered to players. */
+  hidden?: boolean;
 }
 
 export const GAMES: GameInfo[] = [
   { id: "draw", name: "Vẽ đoán", min: 2, max: 8, desc: "Một người vẽ, cả phòng đoán từ qua khung chat. Đoán càng nhanh càng nhiều điểm." },
   { id: "tienlen", name: "Tiến lên", min: 2, max: 4, desc: "Tiến lên miền Nam. Ai hết bài trước thì về nhất." },
   { id: "cangua", name: "Cá ngựa", min: 2, max: 4, desc: "Đổ xúc xắc, đưa cả bốn con ngựa về chuồng. Đá ngựa đối thủ về lại vạch xuất phát." },
-  { id: "gianhdat", name: "Giành đất", min: 2, max: 6, desc: "Mỗi lượt đặt một ô. Ô đối thủ bị bạn vây sẽ đổi sang màu bạn. Hết bàn, ai nhiều đất nhất thì thắng." },
+  { id: "gianhdat", name: "Giành đất", min: 2, max: 6, desc: "Mỗi lượt đặt một ô. Ô đối thủ bị bạn vây sẽ đổi sang màu bạn. Hết bàn, ai nhiều đất nhất thì thắng.", hidden: true },
   { id: "typhu", name: "Cờ tỷ phú", min: 2, max: 6, desc: "Đổ xúc xắc đi quanh bàn, mua đất, xây nhà và thu tiền thuê. Ai phá sản thì bị loại." },
   { id: "masoi", name: "Ma sói", min: 5, max: 8, desc: "Ban đêm sói chọn người để cắn, ban ngày cả làng tranh luận và bỏ phiếu treo cổ kẻ tình nghi." },
   { id: "baucua", name: "Bầu cua", min: 2, max: 8, desc: "Đặt cược vào bầu, cua, tôm, cá, gà, nai rồi lắc ba xúc xắc. Trúng mặt nào ăn mặt đó." },
   { id: "noitu", name: "Nối từ", min: 2, max: 8, desc: "Nối từ ghép tiếng Việt: tiếng đầu của bạn phải là tiếng cuối của người trước. Hết giờ thì mất mạng, ra từ cụt thì hạ được người kế tiếp." },
-  { id: "vechung", name: "Vẽ chung", min: 2, max: 4, desc: "Mỗi người vẽ một phần của cùng một bức tranh mà không thấy phần của người kia. Hết giờ ghép lại xem ra con gì." },
-  { id: "nuoithu", name: "Nuôi thú chung", min: 2, max: 4, desc: "Cả phòng cùng chăm một bé thú: cho ăn, tắm, chơi cùng. Chăm khéo thì bé lớn nhanh, đây là trò hợp tác." },
-  { id: "duathu", name: "Đua thú", min: 2, max: 8, desc: "Mỗi người một bé thú, bấm đúng nhịp để chạy thật nhanh về đích." },
+  { id: "vechung", name: "Vẽ chung", min: 2, max: 4, desc: "Mỗi người vẽ một phần của cùng một bức tranh mà không thấy phần của người kia. Hết giờ ghép lại xem ra con gì.", hidden: true },
+  { id: "nuoithu", name: "Nuôi thú chung", min: 2, max: 4, desc: "Cả phòng cùng chăm một bé thú: cho ăn, tắm, chơi cùng. Chăm khéo thì bé lớn nhanh, đây là trò hợp tác.", hidden: true },
+  { id: "duathu", name: "Đua thú", min: 2, max: 8, desc: "Mỗi người một bé thú, bấm đúng nhịp để chạy thật nhanh về đích.", hidden: true },
 ];
+
+export const VISIBLE_GAMES = GAMES.filter((g) => !g.hidden);
+
+export const ROOM_CODE_LEN = 6;
 
 export const MAX_ROOM = 8;
 

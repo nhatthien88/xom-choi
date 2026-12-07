@@ -51,7 +51,7 @@ describe("garbage from clients", () => {
         const rnd = mulberry(seed * 7919 + info.id.length);
         const int = (n: number) => Math.floor(rnd() * n);
         const any = <T,>(a: T[]) => a[int(a.length)];
-        const lobby = new Lobby();
+        const lobby = new Lobby({ allGames: true });
         const n = info.min + int(info.max - info.min + 1);
         const bots = Array.from({ length: n }, (_, i) => new Bot(lobby, `P${i}`));
         bots[0].connect(null);
