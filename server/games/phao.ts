@@ -330,6 +330,7 @@ export class PhaoGame implements Game {
   private deathCounter = 0;
   private result: Ranked[] | undefined;
   private timer = new Countdown();
+  private turnOnline = true;
   private disposed = false;
 
   constructor(
@@ -676,7 +677,8 @@ export class PhaoGame implements Game {
 
   private armTurnTimer(): void {
     if (this.phase !== "turn") return;
-    const ms = this.host.online(this.turnId) ? PHAO_TURN_MS : AWAY_MS;
+    this.turnOnline = this.host.online(this.turnId);
+    const ms = this.turnOnline ? PHAO_TURN_MS : AWAY_MS;
     this.timer.set(ms, () => {
       if (this.disposed || this.phase !== "turn") return;
       const p = this.find(this.turnId);
@@ -1187,7 +1189,11 @@ export class PhaoGame implements Game {
   }
 
   presence(): void {
-    if (this.phase === "turn") this.armTurnTimer();
+    if (this.phase !== "turn") return;
+    const online = this.host.online(this.turnId);
+    if (online === this.turnOnline) return;
+    this.armTurnTimer();
+    this.host.update();
   }
 
   dispose(): void {
