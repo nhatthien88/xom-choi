@@ -101,6 +101,7 @@ input:focus { box-shadow: 0 0 0 3px var(--yellow); }
 .msgs p.sys { color: var(--muted); font-size: 13px; font-style: italic; }
 .msgs p.good { color: var(--green); font-weight: 700; }
 .chat form { display: flex; gap: 8px; padding: 10px; border-top: 2.5px solid var(--line); }
+.chat-toggle { display: none; }
 
 .lobby { display: grid; gap: 18px; }
 .lobby h2 { font-weight: 800; font-size: 24px; }
@@ -208,6 +209,13 @@ input:focus { box-shadow: 0 0 0 3px var(--yellow); }
   .players { scrollbar-width: none; display: flex; flex-wrap: nowrap; overflow-x: auto; max-height: none; padding: 6px 10px; gap: 12px; }
   .players li { flex: none; }
   .players .tag { display: none; }
+  .layout.chat-min { grid-template-rows: minmax(0, 1fr) auto; }
+  .chat-min .msgs, .chat-min .chat form { display: none; }
+  .chat-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 12px; font: inherit; font-size: 14px; color: inherit; background: var(--paper); border: 0; border-bottom: 2.5px solid var(--line); cursor: pointer; text-align: left; }
+  .chat-min .chat-toggle { border-bottom: 0; }
+  .chat-toggle .unread { background: var(--red); color: #fff; font-weight: 800; font-size: 12px; border-radius: 99px; padding: 0 7px; }
+  .chat-toggle .peek { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+  .chat-toggle .chev { flex: none; font-weight: 700; color: var(--muted); font-size: 13px; }
   .stage { padding: 10px; }
   .codechip em { display: none; }
   .pcard { width: 44px; height: 64px; font-size: 16px; }

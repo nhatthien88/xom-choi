@@ -92,6 +92,11 @@ function RoomScreen() {
   const me = room.you;
   const Board = s.game && s.view ? BOARDS[s.game] : null;
   const [copied, setCopied] = useState(false);
+  const [chatOpen, setChatOpen] = useState(() => localStorage.getItem("xc-chat") !== "0");
+  const toggleChat = () => {
+    localStorage.setItem("xc-chat", chatOpen ? "0" : "1");
+    setChatOpen(!chatOpen);
+  };
   const copy = async () => {
     if (navigator.clipboard) await navigator.clipboard.writeText(location.href);
     else {
@@ -120,14 +125,14 @@ function RoomScreen() {
         <button className="btn small ghost" onClick={() => net.leave()}>Rời phòng</button>
       </header>
       {s.status !== "open" && <div className="banner">Mất kết nối, đang nối lại…</div>}
-      <div className="layout">
+      <div className={chatOpen ? "layout" : "layout chat-min"}>
         <main className="stage">
           {Board ? <Board view={s.view} room={room} me={me} /> : <LobbyPanel room={room} />}
           {Board && !room.seats.includes(me) && <p className="muted center">Bạn đang xem. Ván sau bạn sẽ được chơi.</p>}
         </main>
         <aside className="side">
           <Players room={room} />
-          <Chat />
+          <Chat open={chatOpen} onToggle={toggleChat} />
         </aside>
       </div>
     </div>
@@ -185,15 +190,27 @@ function Players({ room }: { room: RoomInfo }) {
   );
 }
 
-function Chat() {
+function Chat({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { chat, room } = useNet();
   const [text, setText] = useState("");
   const box = useRef<HTMLDivElement>(null);
+  const last = chat.at(-1);
+  const [seen, setSeen] = useState(last?.id ?? 0);
+  useEffect(() => {
+    if (open) setSeen(last?.id ?? 0);
+  }, [open, last?.id]);
   useEffect(() => {
     box.current?.scrollTo({ top: box.current.scrollHeight });
-  }, [chat]);
+  }, [chat, open]);
+  const unread = chat.filter((m) => m.kind === "user" && m.id > seen).length;
   return (
     <section className="chat">
+      <button className="chat-toggle" onClick={onToggle} aria-expanded={open}>
+        <b>Chat</b>
+        {unread > 0 && <span className="unread">{unread}</span>}
+        <span className="peek">{!open && last ? (last.kind === "user" ? `${last.name}: ${last.text}` : last.text) : ""}</span>
+        <span className="chev">{open ? "Thu gọn ▾" : "Mở ▴"}</span>
+      </button>
       <div className="msgs" ref={box}>
         {chat.map((m) =>
           m.kind === "user" ? (
