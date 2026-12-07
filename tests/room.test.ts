@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { C2S, CaNguaView, DrawView, GameId, GianhDatView, RoomInfo, S2C, TienLenView } from "../shared/protocol.ts";
+import { type C2S, type CaNguaView, type DrawView, GAMES, type GameId, type GianhDatView, type RoomInfo, type S2C, type TienLenView } from "../shared/protocol.ts";
 import { classify } from "../server/games/tienlen.ts";
 import { Lobby } from "../server/rooms.ts";
 
@@ -9,6 +9,7 @@ class Bot {
   chat: string[] = [];
   errors: string[] = [];
   left = false;
+  evs: any[] = [];
   session: { message(m: C2S): void; close(): void };
   constructor(
     lobby: Lobby,
@@ -24,6 +25,7 @@ class Bot {
     else if (m.t === "history") this.chat = m.msgs.map((x) => x.text);
     else if (m.t === "err") this.errors.push(m.msg);
     else if (m.t === "left") this.left = true;
+    else if (m.t === "ev") this.evs.push(m.e);
   }
   send(m: C2S) {
     this.session.message(m);
@@ -34,7 +36,7 @@ class Bot {
 }
 
 function table(n: number, game: GameId) {
-  const lobby = new Lobby();
+  const lobby = new Lobby({ allGames: true });
   const host = new Bot(lobby, "P0");
   host.send({ t: "create", name: "P0", token: host.token });
   const bots = [host];
@@ -56,7 +58,7 @@ describe("room", () => {
     const lobby = new Lobby();
     const a = new Bot(lobby, "An");
     a.send({ t: "create", name: " An ", token: a.token });
-    expect(a.room.code).toMatch(/^[A-Z2-9]{4}$/);
+    expect(a.room.code).toMatch(/^[A-Z2-9]{6}$/);
     const b = new Bot(lobby, "Bình");
     b.send({ t: "join", name: "Bình", token: b.token, code: a.room.code });
     expect(a.room.players.map((p) => p.name)).toEqual(["An", "Bình"]);
@@ -118,6 +120,8 @@ describe("whole games", () => {
   it.each([2, 3, 4])("tiến lên with %i players ends with a full ranking", (n) => {
     const { bots, host } = table(n, "tienlen");
     for (let step = 0; step < 2000 && host.room.playing; step++) {
+      // Real players take a moment between moves; only the clock moves, no turn timer fires.
+      vi.setSystemTime(Date.now() + 100);
       const v: TienLenView = host.view;
       const me = bots.find((b) => b.id === v.turn)!;
       const mine: TienLenView = me.view;
@@ -158,6 +162,8 @@ describe("whole games", () => {
   it.each([2, 3, 4])("cá ngựa with %i players ends", (n) => {
     const { bots, host } = table(n, "cangua");
     for (let step = 0; step < 200_000 && host.room.playing; step++) {
+      // Real players take a moment between moves; only the clock moves, no turn timer fires.
+      vi.setSystemTime(Date.now() + 100);
       const v: CaNguaView = host.view;
       const me = bots.find((b) => b.id === v.turn)!;
       me.send({ t: "act", a: v.phase === "roll" ? { k: "roll" } : { k: "move", h: v.legal[0] } });
@@ -316,5 +322,73 @@ describe("room edge cases", () => {
     expect(blocked.errors[0]).toMatch(/thử nhiều quá/);
     vi.advanceTimersByTime(61_000);
     expect(join(lobby, "Khách", a.room.code).errors).toEqual([]);
+  });
+});
+
+describe("hardening", () => {
+  const join = (lobby: Lobby, name: string, code: string, token?: string) => {
+    const b = new Bot(lobby, name, token);
+    b.send({ t: "join", name, token: b.token, code });
+    return b;
+  };
+
+  it("refuses to pick a hidden game", () => {
+    const lobby = new Lobby();
+    const a = new Bot(lobby, "An");
+    a.send({ t: "create", name: "An", token: a.token });
+    for (const g of GAMES.filter((x) => x.hidden)) a.send({ t: "pick", game: g.id });
+    expect(a.room.game).toBe("draw");
+    a.send({ t: "pick", game: "tienlen" });
+    expect(a.room.game).toBe("tienlen");
+  });
+
+  it("does not hand earlier chat to a newcomer, only to someone coming back", () => {
+    const lobby = new Lobby();
+    const a = new Bot(lobby, "An");
+    a.send({ t: "create", name: "An", token: a.token });
+    a.send({ t: "chat", text: "bí mật" });
+    const b = join(lobby, "Bình", a.room.code);
+    expect(b.chat).not.toContain("bí mật");
+    a.session.close();
+    const back = join(lobby, "An", a.room.code, a.token);
+    expect(back.chat).toContain("bí mật");
+  });
+
+  it("drops actions sent faster than anyone could play", () => {
+    const { bots, host } = table(2, "draw");
+    const drawer = bots.find((b) => b.id === host.view.drawer)!;
+    const other = bots.find((b) => b !== drawer)!;
+    drawer.send({ t: "act", a: { k: "choose", word: drawer.view.choices[0] } });
+    other.evs = [];
+    for (let i = 0; i < 500; i++) drawer.send({ t: "act", a: { k: "seg", s: i, c: "#000000", w: 4, p: [0.1, 0.1, 0.2, 0.2] } });
+    const got = other.evs.filter((e) => e.k === "seg").length;
+    expect(got).toBeGreaterThan(40);
+    expect(got).toBeLessThan(100);
+  });
+
+  it("lets each player ask for the whole drawing only now and then", () => {
+    const { bots } = table(2, "draw");
+    const b = bots[1];
+    b.evs = [];
+    b.send({ t: "act", a: { k: "sync" } });
+    b.send({ t: "act", a: { k: "sync" } });
+    expect(b.evs.filter((e) => e.k === "segs")).toHaveLength(1);
+    vi.advanceTimersByTime(2_100);
+    b.send({ t: "act", a: { k: "sync" } });
+    expect(b.evs.filter((e) => e.k === "segs")).toHaveLength(2);
+  });
+
+  it("forgets stale addresses first, so one guesser stays counted when the list fills up", () => {
+    const lobby = new Lobby();
+    const guess = (from: string) => {
+      const errs: string[] = [];
+      lobby.connect({ send: (m) => void (m.t === "err" && errs.push(m.msg)), close: () => {} }, from).message({ t: "join", name: "X", token: "token-xxxx", code: "ZZZZZZ" });
+      return errs[0];
+    };
+    for (let i = 0; i < 10_000; i++) guess(`old-${i}`);
+    vi.advanceTimersByTime(61_000);
+    for (let i = 0; i < 10; i++) guess("me");
+    for (let i = 0; i < 50; i++) guess(`new-${i}`);
+    expect(guess("me")).toMatch(/thử nhiều quá/);
   });
 });

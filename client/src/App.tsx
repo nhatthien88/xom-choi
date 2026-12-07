@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { GAMES, type GameId, type RoomInfo } from "../../shared/protocol.ts";
+import { GAMES, type GameId, ROOM_CODE_LEN, type RoomInfo, VISIBLE_GAMES } from "../../shared/protocol.ts";
 import { Avatar, COLORS, GameIcon, type GameProps } from "./common.tsx";
 import { CaNgua } from "./games/CaNgua.tsx";
 import { Draw } from "./games/Draw.tsx";
@@ -62,18 +62,18 @@ function Home({ busy }: { busy: boolean }) {
               className="row"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (ok && code.length === 4) net.enter(name.trim(), code);
+                if (ok && code.length === ROOM_CODE_LEN) net.enter(name.trim(), code);
               }}
             >
-              <input className="code" value={code} maxLength={4} placeholder="MÃ PHÒNG" onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
-              <button className="btn" disabled={!ok || code.length !== 4 || busy}>Vào</button>
+              <input className="code" value={code} maxLength={ROOM_CODE_LEN} placeholder="MÃ PHÒNG" onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
+              <button className="btn" disabled={!ok || code.length !== ROOM_CODE_LEN || busy}>Vào</button>
             </form>
           </>
         )}
       </section>
 
       <section className="games">
-        {GAMES.map((g) => (
+        {VISIBLE_GAMES.map((g) => (
           <article key={g.id} className={`card game g-${g.id}`}>
             <GameIcon id={g.id} />
             <h3>{g.name}</h3>
@@ -143,7 +143,7 @@ function LobbyPanel({ room }: { room: RoomInfo }) {
     <div className="lobby">
       <h2>{isHost ? "Chọn trò chơi" : "Chủ phòng đang chọn trò"}</h2>
       <div className="picker">
-        {GAMES.map((g) => (
+        {VISIBLE_GAMES.map((g) => (
           <button key={g.id} className={`card game g-${g.id} ${g.id === room.game ? "on" : ""}`} disabled={!isHost} onClick={() => net.send({ t: "pick", game: g.id })}>
             <GameIcon id={g.id} />
             <h3>{g.name}</h3>

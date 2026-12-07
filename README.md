@@ -9,11 +9,12 @@ Web chơi game nhiều người theo phòng: tạo phòng, gửi mã hoặc link
 | Vẽ đoán | 2–8 | Một người vẽ, cả phòng đoán qua khung chat |
 | Tiến lên | 2–4 | Tiến lên miền Nam, có chặt heo bằng tứ quý và đôi thông |
 | Cá ngựa | 2–4 | Đổ 1 hoặc 6 để ra quân, đổ 6 được thêm lượt |
-| Giành đất | 2–6 | Đặt ô trên bàn lục giác, vây ô đối thủ để đổi màu |
 | Cờ tỷ phú | 2–6 | Bàn địa danh Việt Nam, mua đất, xây nhà, thu tiền thuê |
 | Ma sói | 5–8 | Sói, tiên tri, bảo vệ, dân làng; server làm quản trò |
 | Bầu cua | 2–8 | Đặt cược rồi lắc ba xúc xắc |
 | Nối từ | 2–8 | Nối từ ghép hai tiếng qua khung chat |
+
+Giành đất, Vẽ chung, Nuôi thú chung và Đua thú vẫn nằm trong code và có test, nhưng đang ẩn (`hidden: true` trong `shared/protocol.ts`): không hiện trên giao diện và server không cho chọn.
 
 ## Chạy
 

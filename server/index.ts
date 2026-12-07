@@ -1,8 +1,8 @@
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
-import { extname, join, normalize, resolve } from "node:path";
+import { extname, join, normalize, resolve, sep } from "node:path";
 import { WebSocketServer } from "ws";
-import type { C2S } from "../shared/protocol.ts";
+import type { C2S, S2C } from "../shared/protocol.ts";
 import { Lobby } from "./rooms.ts";
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -21,7 +21,25 @@ const TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
 };
 
+const SECURITY_HEADERS = {
+  "content-security-policy": [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob:",
+    "connect-src 'self' ws: wss:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+  ].join("; "),
+  "referrer-policy": "no-referrer",
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+};
+
 const server = createServer((req, res) => {
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
   let path = "/";
   try {
     path = normalize(decodeURIComponent((req.url ?? "/").split("?")[0]));
@@ -29,7 +47,7 @@ const server = createServer((req, res) => {
     // Bad escape in the address: serve the app.
   }
   let file = join(DIST, path);
-  if (!file.startsWith(DIST) || !existsSync(file) || statSync(file).isDirectory()) file = join(DIST, "index.html");
+  if (!file.startsWith(DIST + sep) || !existsSync(file) || statSync(file).isDirectory()) file = join(DIST, "index.html");
   if (!existsSync(file)) {
     res.writeHead(404).end("Chưa build giao diện: chạy `npm run build`.");
     return;
@@ -38,10 +56,20 @@ const server = createServer((req, res) => {
     "content-type": TYPES[extname(file)] ?? "application/octet-stream",
     "cache-control": file.includes(`${join(DIST, "assets")}`) ? "public, max-age=31536000, immutable" : "no-cache",
   });
-  createReadStream(file).pipe(res);
+  // The file can vanish between the checks and the read, for example during a rebuild.
+  createReadStream(file)
+    .on("error", () => res.destroy())
+    .pipe(res);
 });
 
-const MAX_BACKLOG = 4 * 1024 * 1024;
+const MAX_BACKLOG = 2 * 1024 * 1024;
+/** A message sent to the whole room is turned into text once, not once per player. */
+const wire = new WeakMap<S2C, string>();
+const encode = (m: S2C) => {
+  let s = wire.get(m);
+  if (s === undefined) wire.set(m, (s = JSON.stringify(m)));
+  return s;
+};
 const lobby = new Lobby();
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 32 * 1024 });
 
@@ -66,7 +94,7 @@ wss.on("connection", (ws, req) => {
         if (ws.readyState !== ws.OPEN) return;
         // A client that stopped reading must not make the server hold its backlog.
         if (ws.bufferedAmount > MAX_BACKLOG) return ws.terminate();
-        ws.send(JSON.stringify(m));
+        ws.send(encode(m));
       },
       close: () => ws.close(),
     },
@@ -98,5 +126,9 @@ wss.on("connection", (ws, req) => {
   });
   ws.on("error", () => ws.terminate());
 });
+
+// Every room lives in this process, so one stray error must not take them all down.
+process.on("uncaughtException", (e) => console.error("uncaughtException", e));
+process.on("unhandledRejection", (e) => console.error("unhandledRejection", e));
 
 server.listen(PORT, HOST, () => console.log(`Xóm Chơi đang chạy ở http://localhost:${PORT}`));

@@ -6,6 +6,9 @@ const CHOOSE_MS = 15_000;
 const DRAW_MS = 80_000;
 const REVEAL_MS = 5_000;
 const MAX_POINTS = 80_000;
+/** Resending the whole drawing is the costly part, so each player may ask for it only this often. */
+export const SYNC_MS = 2_000;
+export const REDRAW_MS = 250;
 
 /** Lower case, single spaces, and optionally without Vietnamese tone marks. */
 export function normalize(s: string, stripMarks = false): string {
@@ -41,6 +44,8 @@ export const createDraw: Factory = (seats, host) => {
   const clock = new Countdown();
   const hints: ReturnType<typeof setTimeout>[] = [];
   const drawer = () => order[turn % order.length];
+  const synced: Record<string, number> = {};
+  let redrawn = 0;
 
   const clearHints = () => hints.splice(0).forEach(clearTimeout);
 
@@ -129,7 +134,11 @@ export const createDraw: Factory = (seats, host) => {
       };
     },
     act(pid, a) {
-      if (a?.k === "sync") return host.emit({ k: "segs", segs }, { only: pid });
+      if (a?.k === "sync") {
+        if (Date.now() - (synced[pid] ?? -Infinity) < SYNC_MS) return;
+        synced[pid] = Date.now();
+        return host.emit({ k: "segs", segs }, { only: pid });
+      }
       if (pid !== drawer() || phase === "over") return;
       if (a?.k === "choose" && phase === "choose" && choices.includes(a.word)) {
         choose(a.word);
@@ -141,11 +150,14 @@ export const createDraw: Factory = (seats, host) => {
         if (!Array.isArray(p) || p.length < 2 || p.length > 400 || p.length % 2 || !p.every((v) => typeof v === "number" && v >= 0 && v <= 1)) return;
         if (points + p.length > MAX_POINTS) throw new Error("Bức vẽ đã quá nhiều nét, hãy xóa bớt.");
         if (typeof a.c !== "string" || !/^#[0-9a-f]{6}$/i.test(a.c)) return;
-        const seg: Seg = { s: Number(a.s) || 0, c: a.c, w: Math.min(40, Math.max(1, Number(a.w) || 4)), p: p as number[] };
+        // Four decimals is a tenth of a pixel on the canvas and keeps the drawing small on the wire.
+        const seg: Seg = { s: Number(a.s) || 0, c: a.c, w: Math.min(40, Math.max(1, Number(a.w) || 4)), p: (p as number[]).map((v) => Math.round(v * 1e4) / 1e4) };
         segs.push(seg);
         points += p.length;
         host.emit({ k: "seg", seg }, { except: pid });
       } else if (a?.k === "clear" || a?.k === "undo") {
+        if (Date.now() - redrawn < REDRAW_MS) throw new Error("Từ từ thôi, đợi chút rồi bấm lại nhé.");
+        redrawn = Date.now();
         if (a.k === "clear") segs = [];
         else if (segs.length) {
           const s = segs[segs.length - 1].s;
