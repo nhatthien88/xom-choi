@@ -26,7 +26,8 @@ export const BOARD: Square[] = [
 export const SIZE = BOARD.length;
 export const JAIL = 7;
 export const START_CASH = 1000;
-export const GO_CASH = 200;
+/** One die walks 3.5 squares a turn, half of what two dice did, so the salary is doubled to keep income per turn the same. */
+export const GO_CASH = 400;
 export const JAIL_FINE = 50;
 /** Highest building level: two houses, then a hotel. */
 export const MAX_LEVEL = 3;

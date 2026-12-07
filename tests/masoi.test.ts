@@ -9,6 +9,7 @@ class Bot {
   view!: MaSoiView;
   chat: string[] = [];
   errors: string[] = [];
+  states = 0;
   session: { message(m: C2S): void; close(): void };
   constructor(
     readonly lobby: Lobby,
@@ -19,7 +20,10 @@ class Bot {
   }
   on(m: S2C) {
     if (m.t === "room") this.room = m.room;
-    else if (m.t === "state") this.view = m.view;
+    else if (m.t === "state") {
+      this.view = m.view;
+      this.states++;
+    }
     else if (m.t === "chat") this.chat.push(m.msg.text);
     else if (m.t === "history") this.chat = m.msgs.map((x) => x.text);
     else if (m.t === "err") this.errors.push(m.msg);
@@ -284,5 +288,36 @@ describe("ma sói in a room", () => {
     vi.advanceTimersByTime(AWAY_MS);
     expect(back.view.phase).toBe("over");
     expect(back.view.winner).toBe("village");
+  });
+
+  it("tells nobody else when someone chooses in the night", () => {
+    const { by } = table(5);
+    const villager = by("villager")[0];
+    const wolf = by("wolf")[0];
+    const before = villager.states;
+    wolf.act({ k: "pick", id: villager.id });
+    expect(villager.states).toBe(before);
+    expect(wolf.view.night!.pick).toBe(villager.id);
+  });
+
+  it("keeps watchers quiet until the round is over", () => {
+    const { lobby, host } = table(5);
+    const watcher = new Bot(lobby, "Xem");
+    watcher.send({ t: "join", name: "Xem", token: watcher.token, code: host.room.code });
+    watcher.send({ t: "chat", text: "sói là P1" });
+    expect(watcher.errors).toEqual(["Ván đang chạy, khán giả chỉ được xem."]);
+  });
+
+  it("shows the shorter night to everyone who chooses once all choices are in", () => {
+    const { bots } = table(5);
+    const choosers = bots.filter((b) => b.view.night).sort((a, b) => Number(b.role === "wolf") - Number(a.role === "wolf"));
+    const wolf = choosers[0];
+    const last = choosers.at(-1)!;
+    expect(last.role).not.toBe("wolf");
+    for (const b of choosers) if (b !== last) b.act({ k: "pick", id: b.view.night!.targets[0] });
+    const seen = wolf.states;
+    last.act({ k: "pick", id: last.view.night!.targets[0] });
+    expect(wolf.states).toBe(seen + 1);
+    expect(wolf.view.left).toBeLessThanOrEqual(6_000);
   });
 });

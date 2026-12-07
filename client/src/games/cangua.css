@@ -1,0 +1,442 @@
+.cangua {
+  display: grid;
+  gap: 10px;
+}
+
+/* Player progress summary bar */
+.cangua-players {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.cangua-pcard {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--paper);
+  border: 2.5px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 3px 0 var(--line);
+  padding: 7px 10px;
+  min-width: 0;
+  transition: background-color 0.18s ease, transform 0.18s ease;
+}
+.cangua-pcard.turn {
+  background: var(--yellow);
+  transform: translateY(-1px);
+}
+.cangua-pcard.off {
+  opacity: 0.52;
+}
+.cangua-pcolor {
+  width: 24px;
+  height: 24px;
+  border-radius: 9px;
+  border: 2px solid var(--line);
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.16);
+}
+.cangua-pcolor svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.cangua-pinfo {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.cangua-pname {
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cangua-pname i {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cangua-pmeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cangua-pips {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+.cangua-pip {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.8px solid var(--line);
+  background: #fff;
+}
+.cangua-pcount {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Board container & SVG */
+.cangua-boardwrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.cangua-board {
+  width: 100%;
+  max-width: 600px;
+  max-height: 64vh;
+  height: auto;
+  display: block;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.cangua-board .bg {
+  fill: #fff8e6;
+  stroke: var(--line);
+  stroke-width: 3.2;
+}
+.cangua-board .cell {
+  fill: #ffffff;
+  stroke: var(--line);
+  stroke-width: 1.6;
+}
+.cangua-board .owner {
+  text-anchor: middle;
+  font-size: 13.5px;
+  font-weight: 800;
+  fill: #ffffff;
+}
+.cangua-board .lane-num {
+  text-anchor: middle;
+  font-size: 11px;
+  font-weight: 800;
+  fill: var(--ink);
+  opacity: 0.42;
+  pointer-events: none;
+}
+.cangua-board .slot-num {
+  text-anchor: middle;
+  font-size: 11px;
+  font-weight: 800;
+  fill: var(--ink);
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* Preview trajectory & destination cell */
+.cangua-preview-path {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 6 6;
+  pointer-events: none;
+  animation: cangua-dash 0.7s linear infinite;
+}
+@keyframes cangua-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+.cangua-target {
+  cursor: pointer;
+}
+.cangua-target-ring {
+  animation: cangua-target-pulse 0.75s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes cangua-target-pulse {
+  from {
+    transform: scale(0.9);
+    opacity: 0.75;
+  }
+  to {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+.cangua-kick-tag {
+  font-size: 10px;
+  font-weight: 800;
+  text-anchor: middle;
+  fill: #ffffff;
+  pointer-events: none;
+}
+
+/* Horse pieces */
+.cangua-horse {
+  transition: transform 0.115s cubic-bezier(0.3, 0.85, 0.4, 1);
+  will-change: transform;
+}
+.cangua-horse:not(.can) {
+  pointer-events: none;
+}
+.cangua-horse.long {
+  transition: transform 0.24s cubic-bezier(0.25, 0.85, 0.35, 1);
+}
+.cangua-horse.instant {
+  transition: none;
+}
+.cangua-horse-body {
+  transition: transform 0.12s ease;
+}
+.cangua-horse.hop .cangua-horse-body {
+  animation: cangua-hop 0.115s ease-out;
+}
+@keyframes cangua-hop {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-9px) scale(1.06);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+.cangua-horse.can {
+  cursor: pointer;
+}
+.cangua-horse.can .cangua-horse-body {
+  animation: cangua-float 0.85s ease-in-out infinite alternate;
+}
+.cangua-horse.can:hover .cangua-horse-body,
+.cangua-horse.can.selected .cangua-horse-body {
+  animation: none;
+  transform: translateY(-6px) scale(1.1);
+}
+@keyframes cangua-float {
+  from {
+    transform: translateY(-2px);
+  }
+  to {
+    transform: translateY(-6px);
+  }
+}
+.cangua-halo {
+  fill: none;
+  stroke-width: 3;
+  animation: cangua-halo 0.85s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+}
+@keyframes cangua-halo {
+  from {
+    transform: scale(0.92);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+.cangua-horse-num {
+  text-anchor: middle;
+  font-weight: 800;
+  font-size: 11.5px;
+  fill: var(--ink);
+  pointer-events: none;
+}
+
+/* Floating event banner */
+.cangua-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  padding: 7px 15px;
+  border-radius: 999px;
+  border: 2.5px solid var(--line);
+  box-shadow: 0 3px 0 var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 14px;
+  white-space: nowrap;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: cangua-banner-in 0.28s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+.cangua-banner.is-out {
+  background: #d6f5ef;
+}
+.cangua-banner.is-six {
+  background: var(--yellow);
+}
+.cangua-banner.is-kick {
+  background: var(--red);
+  color: #ffffff;
+}
+.cangua-banner.is-home {
+  background: var(--green);
+  color: #ffffff;
+}
+@keyframes cangua-banner-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* Dice & controls row */
+.cangua-dierow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-height: 66px;
+  padding: 10px 14px;
+  background: var(--paper);
+  border: 2.5px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 3px 0 var(--line);
+}
+.cangua-die-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.cangua-die {
+  width: 54px;
+  height: 54px;
+  display: block;
+  animation: cangua-roll 0.42s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+.cangua-die.is-six {
+  animation: cangua-roll-six 0.5s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+@keyframes cangua-roll {
+  0% {
+    transform: rotate(-200deg) scale(0.55);
+  }
+  65% {
+    transform: rotate(12deg) scale(1.08);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes cangua-roll-six {
+  0% {
+    transform: rotate(-240deg) scale(0.5);
+  }
+  60% {
+    transform: rotate(14deg) scale(1.16);
+  }
+  100% {
+    transform: none;
+  }
+}
+.cangua-roll-info {
+  display: grid;
+  gap: 2px;
+}
+.cangua-roll-main {
+  font-weight: 700;
+  font-size: 15px;
+}
+.cangua-roll-sub {
+  font-size: 13px;
+  color: var(--muted);
+}
+.cangua-six-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 2px solid var(--line);
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  vertical-align: middle;
+}
+.cangua-hint {
+  text-align: center;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+@media (max-width: 820px) {
+  .cangua {
+    gap: 7px;
+  }
+  .cangua-players {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .cangua-pcard {
+    padding: 5px 8px;
+    border-radius: 12px;
+    box-shadow: 0 2px 0 var(--line);
+    gap: 6px;
+  }
+  .cangua-pcolor {
+    width: 20px;
+    height: 20px;
+    border-radius: 7px;
+  }
+  .cangua-pcolor svg {
+    width: 13px;
+    height: 13px;
+  }
+  .cangua-pname {
+    font-size: 13px;
+  }
+  .cangua-pip {
+    width: 8px;
+    height: 8px;
+  }
+  .cangua-board {
+    max-height: none;
+  }
+  .cangua-banner {
+    top: 8px;
+    font-size: 12.5px;
+    padding: 5px 11px;
+  }
+  .cangua-dierow {
+    padding: 8px 10px;
+    gap: 8px;
+    min-height: 56px;
+    border-radius: 14px;
+  }
+  .cangua-die {
+    width: 44px;
+    height: 44px;
+  }
+  .cangua-roll-main {
+    font-size: 14px;
+  }
+  .cangua-dierow .btn.big {
+    padding: 10px 16px;
+    font-size: 16px;
+  }
+  .cangua-hint {
+    font-size: 12.5px;
+  }
+}

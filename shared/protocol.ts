@@ -46,6 +46,8 @@ export interface RoomInfo {
   playing: boolean;
   /** Players seated in the running game; others watch. */
   seats: string[];
+  /** Newcomers are turned away; people already in the room can still come back. */
+  locked: boolean;
 }
 
 export interface ChatMsg {
@@ -64,6 +66,8 @@ export type C2S =
   | { t: "start" }
   | { t: "end" }
   | { t: "leave" }
+  | { t: "lock"; on: boolean }
+  | { t: "kick"; id: string }
   | { t: "act"; a: any };
 
 export type S2C =
@@ -118,6 +122,21 @@ export interface TienLenView {
   result?: Ranked[];
 }
 
+export interface CaNguaTarget {
+  to: number;
+  kick?: boolean;
+}
+
+export interface CaNguaMove {
+  n: number;
+  seat: number;
+  h: number;
+  from: number;
+  to: number;
+  kicked: { seat: number; h: number }[];
+  extraTurn: boolean;
+}
+
 export interface CaNguaView {
   order: string[];
   colors: number[];
@@ -127,6 +146,8 @@ export interface CaNguaView {
   die: number | null;
   lastRoll: { by: string; die: number; n: number } | null;
   legal: number[];
+  targets?: Record<number, CaNguaTarget>;
+  lastMove?: CaNguaMove | null;
   left: number;
   result?: Ranked[];
 }

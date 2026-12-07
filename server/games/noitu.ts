@@ -208,6 +208,7 @@ export const createNoiTu: Factory = (seats, host) => {
     },
     act() {},
     chat(pid, text) {
+      if (!result && !(lives[pid] > 0) && syllables(text).length === 2) throw new Error("Bạn đang xem nên không được gợi ý từ khi ván chưa xong.");
       if (result || pid !== order[turn]) return "pass";
       // Anything else than two syllables is ordinary talk.
       if (syllables(text).length !== 2) return "pass";

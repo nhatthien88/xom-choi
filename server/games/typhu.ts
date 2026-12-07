@@ -8,7 +8,7 @@ export interface TyPhuPlayer {
   id: string;
   cash: number;
   pos: number;
-  /** 0 when free, otherwise which try at rolling a double this is (1..3). */
+  /** 0 when free, otherwise which try at rolling a 6 this is (1..3). */
   jail: number;
   /** Get-out-of-jail cards held. */
   pass: number;
@@ -32,7 +32,8 @@ export interface TyPhuView {
   offer: { sq: number; cost: number } | null;
   round: number;
   rounds: number;
-  dice: { by: string; a: number; b: number; n: number } | null;
+  /** The latest roll of the single die: value 1..6 and a counter that tells rolls apart. */
+  dice: { by: string; v: number; n: number } | null;
   /** Card drawn on the latest roll. */
   card: { by: string; deck: Deck; text: string } | null;
   /** Latest events, oldest first. */
@@ -61,8 +62,6 @@ export const createTyPhu: Factory = (seats, host) => {
   let log: TyPhuView["log"] = [];
   let seq = 0;
   let rolls = 0;
-  let doubles = 0;
-  let again = false;
   let result: Ranked[] | undefined;
   const clock = new Countdown();
 
@@ -124,7 +123,6 @@ export const createTyPhu: Factory = (seats, host) => {
   function toJail(i: number) {
     ps[i].pos = JAIL;
     ps[i].jail = 1;
-    again = false;
     note(`${ps[i].name} vào tù.`);
   }
 
@@ -227,10 +225,6 @@ export const createTyPhu: Factory = (seats, host) => {
     offer = null;
     phase = "roll";
     if (alive() <= 1) return finish();
-    const p = ps[turn];
-    if (again && !p.out && !p.jail) return arm();
-    doubles = 0;
-    again = false;
     do {
       if (++turn === n) {
         turn = 0;
@@ -247,15 +241,13 @@ export const createTyPhu: Factory = (seats, host) => {
 
   function roll(i: number) {
     const p = ps[i];
-    const a = 1 + Math.floor(host.rng() * 6);
-    const b = 1 + Math.floor(host.rng() * 6);
-    dice = { by: p.id, a, b, n: ++rolls };
+    const v = 1 + Math.floor(host.rng() * 6);
+    dice = { by: p.id, v, n: ++rolls };
     card = null;
-    again = false;
     if (p.jail) {
-      if (a === b) {
+      if (v === 6) {
         p.jail = 0;
-        note(`${p.name} đổ được đôi ${a} và ra tù.`);
+        note(`${p.name} đổ được 6 và ra tù.`);
       } else if (p.jail >= 3) {
         note(`${p.name} hết ba lần đổ, nộp ${money(JAIL_FINE)} để ra tù.`);
         pay(i, JAIL_FINE, null);
@@ -263,18 +255,11 @@ export const createTyPhu: Factory = (seats, host) => {
         p.jail = 0;
       } else {
         p.jail++;
-        note(`${p.name} không đổ được đôi, ở lại trong tù.`);
+        note(`${p.name} không đổ được 6, ở lại trong tù.`);
         return settle();
       }
-    } else if (a === b) {
-      if (++doubles === 3) {
-        note(`${p.name} đổ đôi ba lần liền!`);
-        toJail(i);
-        return settle();
-      }
-      again = true;
     }
-    forward(i, a + b);
+    forward(i, v);
     if (!land(i)) settle();
   }
 

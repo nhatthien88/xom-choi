@@ -92,6 +92,11 @@ function RoomScreen() {
   const me = room.you;
   const Board = s.game && s.view ? BOARDS[s.game] : null;
   const [copied, setCopied] = useState(false);
+  const [chatOpen, setChatOpen] = useState(() => localStorage.getItem("xc-chat") !== "0");
+  const toggleChat = () => {
+    localStorage.setItem("xc-chat", chatOpen ? "0" : "1");
+    setChatOpen(!chatOpen);
+  };
   const copy = async () => {
     if (navigator.clipboard) await navigator.clipboard.writeText(location.href);
     else {
@@ -112,22 +117,32 @@ function RoomScreen() {
       <header className="top">
         <div className="logo small">Xóm<span>Chơi</span></div>
         <button className="codechip" onClick={copy} title="Copy link mời">
+          {room.locked && (
+            <svg className="lock" viewBox="0 0 24 24" width="14" height="14" aria-label="Đã khóa">
+              <path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z" fill="currentColor" />
+            </svg>
+          )}
           Phòng <b>{room.code}</b> <em>{copied ? "Đã copy link" : "Copy link mời"}</em>
         </button>
+        {room.host === me && (
+          <button className="btn small ghost" onClick={() => net.send({ t: "lock", on: !room.locked })} title={room.locked ? "Cho người mới vào lại" : "Không nhận người mới"}>
+            {room.locked ? "Mở khóa" : "Khóa phòng"}
+          </button>
+        )}
         {room.host === me && room.playing && (
           <button className="btn small" onClick={() => confirm("Dừng ván đang chơi?") && net.send({ t: "end" })}>Dừng ván</button>
         )}
         <button className="btn small ghost" onClick={() => net.leave()}>Rời phòng</button>
       </header>
       {s.status !== "open" && <div className="banner">Mất kết nối, đang nối lại…</div>}
-      <div className="layout">
+      <div className={chatOpen ? "layout" : "layout chat-min"}>
         <main className="stage">
           {Board ? <Board view={s.view} room={room} me={me} /> : <LobbyPanel room={room} />}
           {Board && !room.seats.includes(me) && <p className="muted center">Bạn đang xem. Ván sau bạn sẽ được chơi.</p>}
         </main>
         <aside className="side">
           <Players room={room} />
-          <Chat />
+          <Chat open={chatOpen} onToggle={toggleChat} />
         </aside>
       </div>
     </div>
@@ -179,21 +194,50 @@ function Players({ room }: { room: RoomInfo }) {
           {p.id === room.host && <span className="tag">Chủ phòng</span>}
           {!p.online && <span className="tag gray">Vắng</span>}
           <span className="score">{p.score}</span>
+          {room.you === room.host && p.id !== room.you && !(room.playing && room.seats.includes(p.id)) && (
+            <button
+              className="kick"
+              title={`Mời ${p.name} ra khỏi phòng`}
+              aria-label={`Mời ${p.name} ra khỏi phòng`}
+              onClick={() => confirm(`Mời ${p.name} ra khỏi phòng? Người này sẽ không vào lại được.`) && net.send({ t: "kick", id: p.id })}
+            >
+              ✕
+            </button>
+          )}
         </li>
       ))}
     </ul>
   );
 }
 
-function Chat() {
+function Chat({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { chat, room } = useNet();
   const [text, setText] = useState("");
   const box = useRef<HTMLDivElement>(null);
+  const last = chat.at(-1);
+  const [seen, setSeen] = useState(last?.id ?? 0);
+  useEffect(() => {
+    if (open) setSeen(last?.id ?? 0);
+  }, [open, last?.id]);
   useEffect(() => {
     box.current?.scrollTo({ top: box.current.scrollHeight });
-  }, [chat]);
+  }, [chat, open]);
+  const unread = chat.filter((m) => m.kind === "user" && m.id > seen).length;
   return (
     <section className="chat">
+      {open ? (
+        <button className="chat-toggle" onClick={onToggle} aria-expanded>
+          <b>Chat</b>
+          <span className="chev">Thu gọn ▾</span>
+        </button>
+      ) : (
+        <button className="chat-toggle fab" onClick={onToggle} aria-expanded={false} aria-label="Mở chat">
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+            <path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-4.5 3.5V17H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" fill="currentColor" />
+          </svg>
+          {unread > 0 && <span className="unread">{unread > 99 ? "99+" : unread}</span>}
+        </button>
+      )}
       <div className="msgs" ref={box}>
         {chat.map((m) =>
           m.kind === "user" ? (

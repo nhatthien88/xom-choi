@@ -1,5 +1,5 @@
 import { createReadStream, existsSync, statSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { WebSocketServer } from "ws";
 import type { C2S, S2C } from "../shared/protocol.ts";
@@ -71,7 +71,22 @@ const encode = (m: S2C) => {
   return s;
 };
 const lobby = new Lobby();
-const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 32 * 1024 });
+/** Browsers always say which page opened the socket; only our own pages may play. */
+const sameSite = (origin: string | undefined, host: string | undefined) => {
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+};
+
+const wss = new WebSocketServer({
+  server,
+  path: "/ws",
+  maxPayload: 32 * 1024,
+  verifyClient: ({ origin, req }: { origin?: string; req: IncomingMessage }) => sameSite(origin, req.headers.host),
+});
 
 /** Generous enough for a classroom behind one router, far too few to exhaust the server. */
 const MAX_PER_ADDR = 40;
