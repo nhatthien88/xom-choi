@@ -352,6 +352,9 @@ describe("hardening", () => {
     a.session.close();
     const back = join(lobby, "An", a.room.code, a.token);
     expect(back.chat).toContain("bí mật");
+    b.session.close();
+    const bBack = join(lobby, "Bình", a.room.code, b.token);
+    expect(bBack.chat).not.toContain("bí mật");
   });
 
   it("drops actions sent faster than anyone could play", () => {

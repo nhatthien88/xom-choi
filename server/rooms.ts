@@ -18,6 +18,8 @@ interface Player {
   /** Actions this player may still send right now; refills over time. */
   acts: number;
   actsAt: number;
+  /** Chat from before this id was said before the player came in. */
+  since: number;
 }
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -70,7 +72,7 @@ export class Room {
       this.players = this.players.filter((x) => x !== away);
     }
     // Only someone who was already here gets the earlier chat back.
-    conn.send({ t: "history", msgs: p ? this.history : [] });
+    conn.send({ t: "history", msgs: p ? this.history.filter((m) => m.id > p!.since) : [] });
     if (p) {
       p.conn?.send({ t: "err", msg: "Bạn vừa vào phòng này ở một tab khác." });
       p.conn?.send({ t: "left" });
@@ -78,7 +80,7 @@ export class Room {
       p.conn = conn;
       if (name) p.name = name;
     } else {
-      p = { id: randomBytes(6).toString("hex"), token, name, score: 0, conn, chatTimes: [], acts: ACT_BURST, actsAt: Date.now() };
+      p = { id: randomBytes(6).toString("hex"), token, name, score: 0, conn, chatTimes: [], acts: ACT_BURST, actsAt: Date.now(), since: this.chatSeq };
       this.players.push(p);
       if (!this.hostId) this.hostId = p.id;
       this.say(`${p.name} vào phòng.`);
@@ -297,12 +299,10 @@ export class Lobby {
     const list = [...(this.attempts.get(key) ?? []), now];
     // Re-inserting keeps the map ordered from least to most recently seen.
     this.attempts.delete(key);
-    if (this.attempts.size >= MAX_TRACKED) {
-      for (const [k, ts] of this.attempts) if (now - ts[ts.length - 1] >= 60_000) this.attempts.delete(k);
-      for (const k of this.attempts.keys()) {
-        if (this.attempts.size < MAX_TRACKED) break;
-        this.attempts.delete(k);
-      }
+    // The first keys are the least recently seen, so dropping from the front costs nothing extra.
+    for (const k of this.attempts.keys()) {
+      if (this.attempts.size < MAX_TRACKED) break;
+      this.attempts.delete(k);
     }
     this.attempts.set(key, list);
   }
