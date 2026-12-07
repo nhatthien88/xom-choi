@@ -279,10 +279,9 @@ export const createMaSoi: Factory = (seats, host) => {
     },
     presence() {
       const before = phase;
-      const end = clock.left();
       hurry();
+      // A night cut short by someone leaving is not shown, or the leaver would show as having a night role.
       if (phase !== before) host.update();
-      else if (phase === "night" && clock.left() < end - 100) host.updateFor?.(living().filter((id) => role.get(id) !== "villager"));
     },
     dispose: () => clock.clear(),
   };
