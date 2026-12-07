@@ -551,7 +551,7 @@ export function TyPhu({ view, room, me }: GameProps<TyPhuView>) {
           )}
         </div>
 
-        {open !== null && <Deed view={view} room={room} sq={open} onClose={() => setOpen(null)} />}
+        {open !== null && !view.result && <Deed view={view} room={room} sq={open} onClose={() => setOpen(null)} />}
 
         {view.result && (
           <div className="overlay">
