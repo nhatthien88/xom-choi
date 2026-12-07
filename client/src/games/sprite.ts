@@ -36,7 +36,15 @@ export function bgScale(px: number): number {
 }
 
 /** Độ nét canvas: điện thoại (cảm ứng) tối đa 1,5 cho nhẹ, máy tính tối đa 2. */
+let coarse: MediaQueryList | undefined;
 export function renderDpr(): number {
-  const d = window.devicePixelRatio || 1;
-  return Math.min(d, window.matchMedia?.("(pointer: coarse)").matches ? 1.5 : 2);
+  coarse ??= window.matchMedia?.("(pointer: coarse)");
+  return Math.min(window.devicePixelRatio || 1, coarse?.matches ? 1.5 : 2);
+}
+
+/** Gọi `cb` một lần khi ảnh tải xong (nếu chưa xong). */
+export function whenLoaded(src: string, cb: () => void) {
+  load(src);
+  const i = imgs.get(src)!;
+  if (!(i.complete && i.naturalWidth > 0)) i.addEventListener("load", cb, { once: true });
 }
