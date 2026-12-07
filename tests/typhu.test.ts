@@ -32,13 +32,20 @@ function solo(n: number, seed = 0) {
   const ids = [...Array(n)].map((_, i) => `p${i}`);
   const game = createTyPhu(ids.map((id) => ({ id, name: id.toUpperCase() })), host);
   const view = () => game.view(ids[0]) as TyPhuView;
-  /** Queue two dice and roll for whoever is in turn. */
-  const roll = (a: number, b: number) => {
-    queue.push((a - 1) / 6 + 0.01, (b - 1) / 6 + 0.01);
+  /** Queue the die and roll for whoever is in turn. */
+  const roll = (v: number) => {
+    queue.push((v - 1) / 6 + 0.01);
     game.act(view().turn, { k: "roll" });
   };
   const act = (k: string) => game.act(view().turn, { k });
-  return { game, ids, view, roll, act, said, away, queue, result: () => finished };
+  /** Roll and turn down whatever is offered. */
+  const walk = (...vs: number[]) => {
+    for (const v of vs) {
+      roll(v);
+      if (view().phase !== "roll") act("no");
+    }
+  };
+  return { game, ids, view, roll, act, walk, said, away, queue, result: () => finished };
 }
 
 describe("cờ tỷ phú rules", () => {
@@ -56,8 +63,9 @@ describe("cờ tỷ phú rules", () => {
 
   it("offers an empty land, sells it, and charges the next visitor rent", () => {
     const g = solo(2);
-    g.roll(1, 3); // p0 to Buôn Ma Thuột (4)
+    g.roll(4); // p0 to Buôn Ma Thuột (4)
     let v = g.view();
+    expect(v.dice).toMatchObject({ by: "p0", v: 4 });
     expect(v.phase).toBe("buy");
     expect(v.offer).toEqual({ sq: 4, cost: 100 });
     expect(() => g.game.act("p1", { k: "yes" })).toThrow("Chưa tới lượt bạn.");
@@ -68,78 +76,101 @@ describe("cờ tỷ phú rules", () => {
     expect(v.players[0].worth).toBe(START_CASH);
     expect(v.turn).toBe("p1");
 
-    g.roll(1, 3); // p1 lands on it
+    g.roll(4); // p1 lands on it
     v = g.view();
     expect(v.players[1].cash).toBe(START_CASH - 30);
     expect(v.players[0].cash).toBe(START_CASH - 100 + 30);
     expect(v.turn).toBe("p0");
   });
 
-  it("doubles rent for a whole colour group and lets the owner build on a second visit", () => {
+  it("rolls a single die and never gives another roll, not even for a 6", () => {
     const g = solo(2);
-    g.roll(5, 6); // p0 to Đà Lạt (11)
-    g.act("yes");
-    g.roll(1, 4); // p1 to the station (5)
-    g.act("no");
-    g.roll(1, 1); // p0 to Nha Trang (13), the other half of the group
-    g.act("yes");
-    expect(g.view().turn).toBe("p0"); // a double rolls again
-    g.roll(1, 2); // p0 to Huế (16)
-    g.act("no");
-    g.roll(2, 4); // p1 to Đà Lạt
-    let v = g.view();
-    expect(v.players[1].cash).toBe(START_CASH - 2 * 50);
-    expect(v.players[0].cash).toBe(START_CASH - 180 - 200 + 100);
-
-    g.roll(6, 6); // p0 to Xuất phát
-    expect(g.view().players[0].cash).toBe(START_CASH - 280 + GO_CASH);
-    g.roll(5, 6); // p0 back on Đà Lạt
-    v = g.view();
-    expect(v.phase).toBe("build");
-    expect(v.offer).toEqual({ sq: 11, cost: 90 });
-    g.act("yes");
-    v = g.view();
-    expect(v.level[11]).toBe(1);
-    expect(v.players[0].cash).toBe(START_CASH - 280 + GO_CASH - 90);
-    expect(v.players[0].worth).toBe(START_CASH + GO_CASH + 100);
-    g.roll(5, 6); // p1 to Phú Quốc (22)
-    g.act("no");
-    g.roll(1, 2); // p0 to Quán nước
-    g.roll(6, 6); // p1 past Xuất phát to Cần Thơ (6)
-    g.act("no");
-    const before = g.view().players[1].cash;
-    g.roll(2, 3); // p1 onto the house at Đà Lạt
-    expect(g.view().players[1].cash).toBe(before - landRent(180, 1, true));
-    expect(landRent(180, 1, true)).toBe(360);
+    g.walk(6); // p0 to Cần Thơ (6)
+    expect(g.view().players[0].pos).toBe(6);
+    expect(g.view().turn).toBe("p1");
+    g.walk(6, 6); // p1 to 6, p0 to the station at 12
+    expect(g.view().players.map((p) => p.pos)).toEqual([12, 6]);
+    expect(g.view().turn).toBe("p1");
   });
 
-  it("sends a player to jail on the third double and lets them pay to leave", () => {
+  it("doubles rent for a whole colour group and lets the owner build on a second visit", () => {
     const g = solo(2);
-    g.roll(1, 1); // 2: Hà Giang
-    g.act("no");
-    g.roll(3, 3); // 8: Vũng Tàu
-    g.act("no");
-    g.roll(2, 2);
+    g.roll(4); // p0 to Buôn Ma Thuột (4)
+    g.act("yes");
+    g.walk(1); // p1 to Cà Mau
+    g.roll(2); // p0 to Cần Thơ (6), the other half of the group
+    g.act("yes");
+    g.roll(3); // p1 to Buôn Ma Thuột
     let v = g.view();
+    expect(v.players[1].cash).toBe(START_CASH - 2 * 30);
+    expect(v.players[0].cash).toBe(START_CASH - 100 - 120 + 60);
+
+    // p0 goes round the board past Xuất phát while p1 walks on quiet squares.
+    for (const [a, b] of [[6, 1], [2, 2], [6, 1], [2, 1], [2, 2], [4, 1]]) g.walk(a, b);
+    v = g.view();
+    expect(v.players[0].pos).toBe(0);
+    expect(v.players[0].cash).toBe(START_CASH - 160 + GO_CASH);
+    g.roll(4); // p0 back on Buôn Ma Thuột
+    v = g.view();
+    expect(v.phase).toBe("build");
+    expect(v.offer).toEqual({ sq: 4, cost: 50 });
+    g.act("yes");
+    v = g.view();
+    expect(v.level[4]).toBe(1);
+    expect(v.players[0].cash).toBe(START_CASH - 160 + GO_CASH - 50);
+    expect(v.players[0].worth).toBe(START_CASH + 60 + GO_CASH);
+    expect(landRent(100, 1, true)).toBe(200);
+  });
+
+  /** p0 walks onto Vào tù (21) while p1 walks on quiet squares. */
+  function jailed() {
+    const g = solo(2);
+    g.walk(6, 1, 6, 1, 6, 2, 3); // p0: 6, 12, 18, 21; p1: 1, 2, 4
+    const v = g.view();
     expect(v.players[0].pos).toBe(JAIL);
     expect(v.players[0].jail).toBe(1);
     expect(v.turn).toBe("p1");
-    g.roll(1, 4); // p1 to the station
-    g.act("no");
+    g.walk(1); // p1 to the station at 5
+    return g;
+  }
 
-    g.roll(1, 2); // p0 fails to roll a double
-    v = g.view();
+  it("lets a jailed player out on a 6 and keeps them in on anything else", () => {
+    const g = jailed();
+    g.roll(5);
+    let v = g.view();
     expect(v.players[0].jail).toBe(2);
     expect(v.players[0].pos).toBe(JAIL);
-    g.roll(1, 5); // p1 to 11
-    g.act("no");
-    g.act("pay");
+    expect(v.log.at(-1)!.text).toBe("P0 không đổ được 6, ở lại trong tù.");
+    g.walk(2); // p1 to 7, visiting
+    expect(g.view().players[1].jail).toBe(0);
+    g.roll(6);
     v = g.view();
+    expect(v.players[0].jail).toBe(0);
+    expect(v.players[0].pos).toBe(13);
+    expect(v.offer?.sq).toBe(13);
+    expect(v.log.some((l) => l.text === "P0 đổ được 6 và ra tù.")).toBe(true);
+    expect(v.players[0].cash).toBe(START_CASH);
+  });
+
+  it("lets a jailed player pay to leave, and makes them pay after the third try", () => {
+    let g = jailed();
+    g.act("pay");
+    let v = g.view();
     expect(v.players[0].jail).toBe(0);
     expect(v.players[0].cash).toBe(START_CASH - JAIL_FINE);
     expect(v.turn).toBe("p0");
-    g.roll(1, 4); // 7 -> 12, a station
-    expect(g.view().offer?.sq).toBe(12);
+    g.roll(4); // 7 -> 11
+    expect(g.view().offer?.sq).toBe(11);
+
+    g = jailed();
+    g.walk(1, 1, 2, 1); // two misses for p0, p1 to 6 and 7
+    expect(g.view().players[0].jail).toBe(3);
+    g.roll(5); // third miss: pays and moves on
+    v = g.view();
+    expect(v.players[0].jail).toBe(0);
+    expect(v.players[0].cash).toBe(START_CASH - JAIL_FINE);
+    expect(v.players[0].pos).toBe(12);
+    expect(v.offer?.sq).toBe(12);
   });
 
   it("sells a debtor's buildings and land at half price and removes whoever still cannot pay", () => {
@@ -173,12 +204,12 @@ describe("cờ tỷ phú rules", () => {
     expect(g.view().dice).toBeNull();
     vi.advanceTimersByTime(1_000);
     expect(g.view().dice?.by).toBe("p0");
-    // The stub rolls 6 + 6: square 12 is a station, offered and then declined by the clock.
-    expect(g.view().phase).toBe("buy");
+    // The stub rolls a 6: Cần Thơ, offered and then declined by the clock.
+    expect(g.view().offer?.sq).toBe(6);
     g.away.add("p0");
     g.game.presence!();
     vi.advanceTimersByTime(3_000);
-    expect(g.view().owner[12]).toBe(-1);
+    expect(g.view().owner[6]).toBe(-1);
   });
 });
 
