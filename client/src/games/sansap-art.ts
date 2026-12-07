@@ -1,65 +1,29 @@
-// Hình ảnh của trò "Sàn sập". Toàn bộ ảnh là SVG tự vẽ trong client/public/sansap/ (xem CREDITS.md).
+// Hình ảnh của trò "Sàn sập". Nền và nhân vật là SVG tự vẽ trong client/public/sansap/ (xem CREDITS.md).
 //
-// Căn chỉnh ô (mọi chủ đề, mọi tầng, mọi trạng thái dùng chung khung):
-// - Lưới lục giác flat-top, bán kính 48 đv (tâm–đỉnh): tâm cột q, hàng r ở
-//   x = q*72, y = r*83.14 + (q lẻ ? 41.57 : 0).
-// - Ảnh ô `tileSize` = [120, 150] đv, vẽ 1 đv = 1 px của SVG. Tâm mặt trên ở `tileAnchor` = (60, 48):
-//   drawImage(img, cx - 60, cy - 48, 120, 150).
-// - Mặt trên là lục giác thật (không bẹp), bán kính 47 + viền 2,5 nên các ô liền nhau chạm khít.
-//   Thành bên dày 22 đv lòi xuống dưới mép dưới mặt trên.
-// - Thứ tự vẽ: ô có tâm y nhỏ vẽ trước (cùng y thì x nhỏ trước) để mặt trên ô dưới che thành bên ô trên;
-//   thành bên chỉ lộ ra ở mép bàn và cạnh lỗ.
-// - `crumble[0..2]` cùng khung, các mảnh rơi dần xuống (tới ~y=148) và mờ dần; phát lần lượt rồi xóa ô.
-// - `layers[0]` là tầng trên cùng (sáng nhất), `layers[2]` là tầng dưới cùng.
+// Ô sàn vẽ thẳng bằng canvas (lục giác phẳng, viền đậm) theo bảng màu từng tầng bên dưới,
+// nên dễ nhìn và cache được cả tầng vào một canvas.
 import type { SkinId } from "./bom-art.ts";
 
 export type ThemeId = "banhkem" | "keo" | "bang";
 
-export interface TileArt {
-  normal: string;
-  /** Nứt, viền đỏ, sáng lên: sắp sập. */
-  warn: string;
-  /** 3 khung vỡ vụn, phát theo thứ tự. */
-  crumble: [string, string, string];
-}
-
 export interface ThemeArt {
   name: string;
-  /** Nền 1600×900. */
+  /** Nền 1600×900, thấy ở dưới cùng qua các lỗ. */
   bg: string;
-  /** [tầng trên, tầng giữa, tầng dưới]. */
-  layers: [TileArt, TileArt, TileArt];
-  /** Kích thước vẽ ô [rộng, cao] theo đơn vị thế giới. */
-  tileSize: [number, number];
-  /** Tâm mặt trên của ô trong ảnh. */
-  tileAnchor: [number, number];
+  /** Màu mặt ô từng tầng, [0] là tầng trên cùng. Đủ 5 tầng, mỗi tầng một màu khác hẳn. */
+  floors: [string, string, string, string, string];
 }
 
 const BASE = `${import.meta.env.BASE_URL}sansap/`;
 
-function layer(theme: ThemeId, i: number): TileArt {
-  const p = `${BASE}themes/${theme}/l${i}-`;
-  return {
-    normal: `${p}normal.svg`,
-    warn: `${p}warn.svg`,
-    crumble: [`${p}crumble-0.svg`, `${p}crumble-1.svg`, `${p}crumble-2.svg`],
-  };
-}
-
-function theme(id: ThemeId, name: string): ThemeArt {
-  return {
-    name,
-    bg: `${BASE}themes/${id}/bg.svg`,
-    layers: [layer(id, 0), layer(id, 1), layer(id, 2)],
-    tileSize: [120, 150],
-    tileAnchor: [60, 48],
-  };
+function theme(id: ThemeId, name: string, floors: ThemeArt["floors"]): ThemeArt {
+  return { name, bg: `${BASE}themes/${id}/bg.svg`, floors };
 }
 
 export const THEME_ART: Record<ThemeId, ThemeArt> = {
-  banhkem: theme("banhkem", "Bánh kem"),
-  keo: theme("keo", "Kẹo ngọt"),
-  bang: theme("bang", "Băng tuyết"),
+  banhkem: theme("banhkem", "Bánh kem", ["#ffd43b", "#ff6fa8", "#4dabf7", "#69db7c", "#b197fc"]),
+  keo: theme("keo", "Kẹo ngọt", ["#ff6b6b", "#ffa94d", "#3bc9db", "#748ffc", "#da77f2"]),
+  bang: theme("bang", "Băng tuyết", ["#66d9e8", "#4c6ef5", "#b197fc", "#38d9a9", "#faa2c1"]),
 };
 
 function poses(id: SkinId) {

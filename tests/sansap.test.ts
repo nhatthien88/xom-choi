@@ -3,9 +3,29 @@ import { TileStore } from "../client/src/games/sansap-net.ts";
 import type { C2S, RoomInfo, S2C } from "../shared/protocol.ts";
 import { SKIN_IDS } from "../server/games/bom-maps.ts";
 import { COUNT_MS, F_ALIVE, SanSapGame, type SanSapEvent, type SanSapSnap, type SanSapView, SCORE_MS, SETUP_MS } from "../server/games/sansap.ts";
-import { FALL_MS, HEX_R, JUMP_CD, JUMP_MS, LAYERS, SPEED, SQRT3, T_GONE, T_OK, T_WARN, TICK_MS, WARN_FAST_MS, WARN_MS } from "../server/games/sansap-sim.ts";
+import {
+  CRACK_AFTER_MS,
+  crackGapMs,
+  FALL_MS,
+  GRACE_MS,
+  HEX_R,
+  JUMP_CD,
+  JUMP_MS,
+  layerRadii,
+  makeBoard,
+  SPEED,
+  SQRT3,
+  T_GONE,
+  T_OK,
+  T_WARN,
+  TICK_MS,
+  WARN_MIN_MS,
+  WARN_MS,
+  warnMs,
+} from "../server/games/sansap-sim.ts";
 import type { Host } from "../server/games/types.ts";
 import { Lobby } from "../server/rooms.ts";
+import { playMatch } from "./sansap-bots.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -52,11 +72,13 @@ function makeGame(n: number, rounds = 3, seed = 7) {
     for (let i = 0; i < k; i++) game.step();
   };
   const P = (id: string) => game.players.find((p) => p.id === id)!;
-  const toRun = () => {
+  /** Tới pha chạy; mặc định bỏ qua 3 giây đầu (chưa ô nào sập) để thử luật ô ngay. */
+  const toRun = (skipGrace = true) => {
     for (let i = 0; i < ticks(COUNT_MS + SCORE_MS) + 2 && game.phase !== "run"; i++) game.step();
     expect(game.phase).toBe("run");
+    if (skipGrace) game.roundStart -= GRACE_MS;
   };
-  const tile = (x: number, y: number) => game.board.at(x, y);
+  const tile = (x: number, y: number, layer = 0) => game.boards[layer].at(x, y);
   /** Đặt người chơi; ai không nêu tên thì đứng rải ở mép trên của bàn. */
   const place = (pos: Record<string, [number, number]>) => {
     const far: [number, number][] = [
@@ -80,7 +102,38 @@ function makeGame(n: number, rounds = 3, seed = 7) {
 }
 
 describe("Sàn sập — ô và rơi", () => {
-  it("đứng lên ô thì ô sắp sập, sập sau 0,8 giây và không hồi lại", () => {
+  it("2–3 người 4 tầng, 4–8 người 5 tầng, tầng dưới rộng hơn", () => {
+    for (const [n, layers] of [
+      [2, 4],
+      [3, 4],
+      [4, 5],
+      [8, 5],
+    ]) {
+      const g = makeGame(n);
+      expect(g.game.layers).toBe(layers);
+      const r = g.game.view("p0").radii;
+      expect(r).toEqual(layerRadii(n));
+      for (let l = 1; l < r.length; l++) expect(r[l]).toBeGreaterThanOrEqual(r[l - 1]);
+      expect(r.at(-1)!).toBeGreaterThan(r[0]);
+      expect(g.game.tiles.map((t) => t.length)).toEqual(r.map((k) => makeBoard(k).tiles.length));
+      g.game.dispose();
+    }
+  });
+
+  it("3 giây đầu vòng không ô nào sập, sau đó đứng lên mới bị kích", () => {
+    const g = makeGame(3);
+    g.toRun(false);
+    const [a] = g.ids;
+    g.place({ [a]: [0, 0] });
+    const i = g.tile(0, 0);
+    g.step(ticks(GRACE_MS) - 2);
+    expect(g.game.tiles.every((l) => l.every((v) => v === T_OK))).toBe(true);
+    g.step(3);
+    expect(g.game.tiles[0][i]).toBe(T_WARN);
+    g.game.dispose();
+  });
+
+  it("đứng lên ô thì ô sắp sập, sập sau 1 giây và không hồi lại", () => {
     const g = makeGame(3);
     g.toRun();
     const [a] = g.ids;
@@ -106,7 +159,7 @@ describe("Sàn sập — ô và rơi", () => {
     expect(changes.filter((c) => c === `0,${i},${T_GONE}`)).toHaveLength(1);
     const v = g.game.view(a);
     expect(v.tiles[0][i]).toBe(String(T_GONE));
-    expect(v.tiles).toHaveLength(LAYERS);
+    expect(v.tiles).toHaveLength(4);
     g.game.dispose();
   });
 
@@ -120,9 +173,10 @@ describe("Sàn sập — ô và rơi", () => {
     g.step(1);
     expect(g.P(a).fallT).toBeGreaterThan(0);
     expect(g.game.snap(false).p[g.game.players.indexOf(g.P(a))][3] & 8).toBe(8);
+    const j = g.tile(0, 0, 1);
     g.step(ticks(FALL_MS) - 2);
     expect(g.P(a).layer).toBe(0);
-    expect(g.game.tiles[1][i]).toBe(T_OK);
+    expect(g.game.tiles[1][j]).toBe(T_OK);
     // Đang rơi thì không đi được.
     g.game.act(a, { k: "input", dx: 1, dy: 0, seq: 1 });
     g.step(1);
@@ -130,7 +184,7 @@ describe("Sàn sập — ô và rơi", () => {
     g.step(1);
     expect(g.P(a).layer).toBe(1);
     expect(g.P(a).alive).toBe(true);
-    expect(g.game.tiles[1][i]).toBe(T_WARN);
+    expect(g.game.tiles[1][j]).toBe(T_WARN);
     g.game.dispose();
   });
 
@@ -138,13 +192,12 @@ describe("Sàn sập — ô và rơi", () => {
     const g = makeGame(3);
     g.toRun();
     const [a] = g.ids;
-    const i = g.tile(0, 0);
-    g.game.tiles[2][i] = T_GONE;
-    g.P(a).layer = 2;
+    g.game.tiles[3][g.tile(0, 0, 3)] = T_GONE;
+    g.P(a).layer = 3;
     g.place({ [a]: [0, 0] });
     g.step(1 + ticks(FALL_MS));
     expect(g.P(a).alive).toBe(false);
-    expect(g.P(a).layer).toBe(LAYERS);
+    expect(g.P(a).layer).toBe(4);
     expect(g.events.some((e) => e.k === "out" && e.id === a)).toBe(true);
     expect(g.game.phase).toBe("run");
     g.game.dispose();
@@ -189,7 +242,7 @@ describe("Sàn sập — nhảy và va chạm", () => {
     g.game.dispose();
   });
 
-  it("hồi nhảy 0,8 giây sau khi đáp", () => {
+  it("hồi nhảy ngắn (0,2 giây sau khi đáp) để nhảy lò cò", () => {
     const g = makeGame(3);
     g.toRun();
     const [a] = g.ids;
@@ -207,45 +260,87 @@ describe("Sàn sập — nhảy và va chạm", () => {
     expect(jumps).toHaveLength(2);
     expect((jumps[1] - jumps[0]) * TICK_MS).toBeGreaterThanOrEqual(JUMP_MS + JUMP_CD);
     expect((jumps[1] - jumps[0]) * TICK_MS).toBeLessThan(JUMP_MS + JUMP_CD + 3 * TICK_MS);
+    expect(JUMP_CD).toBeLessThanOrEqual(300);
     g.game.dispose();
   });
 
-  it("va nhau thì đẩy nhau, đẩy được người khác xuống lỗ", () => {
+  it("va nhau chỉ đẩy nhẹ: lao vào người đứng yên cạnh lỗ không đẩy rơi được", () => {
     const g = makeGame(3);
     g.toRun();
     const [a, b] = g.ids;
     g.game.tiles[0][g.tile(0, ROW)] = T_GONE;
-    g.place({ [a]: [0, -12], [b]: [0, 30] });
+    g.place({ [a]: [0, -40], [b]: [0, 10] });
     g.game.act(a, { k: "input", dx: 0, dy: 1, seq: 1 });
-    g.step(2);
-    expect(g.P(b).y).toBeGreaterThan(30);
+    for (let t = 0; t < ticks(1000); t++) {
+      g.step(1);
+      // Giữ ô dưới chân hai người, chỉ xét va chạm.
+      g.game.tiles[0].forEach((v, i) => v === T_WARN && (g.game.tiles[0][i] = T_OK));
+    }
+    // Người đứng yên chỉ bị xê dịch chút ít, người lao vào bị chặn lại.
+    expect(g.P(b).y - 10).toBeGreaterThan(0);
+    expect(g.P(b).y - 10).toBeLessThan(15);
+    expect(g.P(b).fallT).toBe(0);
+    expect(g.P(b).layer).toBe(0);
     expect(Math.hypot(g.P(a).x - g.P(b).x, g.P(a).y - g.P(b).y)).toBeGreaterThan(39);
-    g.step(ticks(300));
-    expect(g.P(b).fallT > 0 || g.P(b).layer === 1).toBe(true);
-    // Người ở tầng khác không va nhau.
+    // Hai người cùng lao vào nhau thì chia đều, không ai bị hất đi.
+    g.place({ [a]: [-100, -200], [b]: [-60, -200] });
+    g.game.act(a, { k: "input", dx: 1, dy: 0, seq: 2 });
+    g.game.act(b, { k: "input", dx: -1, dy: 0, seq: 1 });
+    g.step(5);
+    expect(g.P(a).x + g.P(b).x).toBeCloseTo(-160, 0);
+    // Nhảy đáp sát người đứng yên thì người vừa đáp tự lùi ra.
+    g.game.act(b, { k: "input", dx: 0, dy: 0, seq: 2 });
+    g.place({ [a]: [-100, -200], [b]: [0, -200] });
+    Object.assign(g.P(a), { jumpCd: 0, jumpT: 0 });
+    g.game.act(a, { k: "input", dx: 1, dy: 0, jump: true, seq: 3 });
+    for (let t = 0; t < ticks(JUMP_MS) + 1; t++) {
+      g.step(1);
+      g.game.act(a, { k: "input", dx: 0, dy: 0, seq: 4 + t });
+    }
+    expect(g.P(a).jumpT).toBe(0);
+    expect(Math.abs(g.P(b).x)).toBeLessThan(5);
+    expect(Math.hypot(g.P(a).x - g.P(b).x, g.P(a).y - g.P(b).y)).toBeGreaterThan(39);
+    // Người ở tầng khác hoặc đang bay không va nhau.
     const c = g.ids[2];
     g.P(c).layer = 1;
-    g.place({ [a]: [0, -200], [c]: [0, -200] });
+    g.game.act(a, { k: "input", dx: 0, dy: 0, seq: 100 });
+    g.place({ [a]: [0, -200], [c]: [0, -200], [b]: [200, -200] });
     g.step(1);
     expect(g.P(c).x).toBeCloseTo(0, 6);
+    g.P(b).jumpT = 1e9;
+    g.place({ [a]: [0, -200], [b]: [0, -200] });
+    g.step(1);
+    expect(g.P(b).x).toBeCloseTo(0, 6);
     g.game.dispose();
   });
 });
 
 describe("Sàn sập — chống kéo dài", () => {
-  it("sau 60 giây ô sập sau 0,5 giây và có ô tự nứt", () => {
+  it("ô sập nhanh dần sau 60 giây (tối đa 0,7 giây), ô tự nứt chỉ từ 90 giây và thưa", () => {
+    expect(warnMs(0)).toBe(WARN_MS);
+    expect(WARN_MS).toBe(1000);
+    expect(warnMs(60_000)).toBe(1000);
+    expect(warnMs(90_000)).toBe(850);
+    expect(warnMs(200_000)).toBe(WARN_MIN_MS);
+    expect(WARN_MIN_MS).toBe(700);
+    expect(crackGapMs(CRACK_AFTER_MS)).toBe(2500);
+    expect(crackGapMs(CRACK_AFTER_MS + 60_000)).toBe(1000);
+    expect(crackGapMs(1e9)).toBe(600);
+
     const g = makeGame(3);
     g.toRun();
     // Cho mọi người bay mãi để mọi ô đổi trạng thái đều do tự nứt.
     for (const p of g.game.players) p.jumpT = 1e9;
-    g.step(ticks(3000));
     const changed = () => g.game.tiles.reduce((s, l) => s + l.filter((v) => v !== T_OK).length, 0);
-    expect(changed()).toBe(0);
-    g.game.roundStart = g.game.now - 60_000;
+    g.game.roundStart = g.game.now - 85_000;
     g.game.nextCrack = g.game.now;
-    g.step(ticks(3100));
+    g.step(ticks(4500));
+    expect(changed()).toBe(0);
+    g.step(ticks(6000));
     expect(changed()).toBeGreaterThanOrEqual(2);
-    // Đứng lên thì 0,5 giây là sập.
+    expect(changed()).toBeLessThanOrEqual(4);
+    // Đứng lên ở phút thứ 3 thì 0,7 giây là sập.
+    g.game.roundStart = g.game.now - 200_000;
     const [a] = g.ids;
     g.P(a).jumpT = 0;
     g.place({ [a]: [0, 0] });
@@ -253,11 +348,29 @@ describe("Sàn sập — chống kéo dài", () => {
     g.game.tiles[0][i] = T_OK;
     g.step(1);
     expect(g.game.tiles[0][i]).toBe(T_WARN);
-    g.step(ticks(WARN_FAST_MS) - 1);
+    g.step(ticks(WARN_MIN_MS) - 1);
     expect(g.game.tiles[0][i]).toBe(T_WARN);
     g.step(1);
     expect(g.game.tiles[0][i]).toBe(T_GONE);
     g.game.dispose();
+  });
+
+  it("sim bot headless: một vòng kéo dài khoảng 1–2,5 phút", () => {
+    const lens: number[] = [];
+    for (const [n, seed] of [
+      [2, 1],
+      [4, 2],
+      [8, 3],
+    ]) {
+      lens.push(...playMatch(n, ["smart"], seed));
+      lens.push(...playMatch(n, ["smart", "random"], seed + 10));
+    }
+    expect(lens).toHaveLength(6);
+    const mean = lens.reduce((a, b) => a + b, 0) / lens.length;
+    expect(mean).toBeGreaterThan(40_000);
+    expect(mean).toBeLessThan(150_000);
+    expect(Math.max(...lens)).toBeLessThan(240_000);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
@@ -269,9 +382,9 @@ describe("Sàn sập — vòng, điểm và xếp hạng", () => {
     const round = (first: string, second: string, win: string) => {
       g.toRun();
       g.place({ [first]: [-216, 41.6], [second]: [216, 41.6], [win]: [0, -166] });
-      g.P(first).layer = 2;
-      g.P(second).layer = 2;
-      g.game.tiles[2][g.tile(-216, 41.6)] = T_GONE;
+      g.P(first).layer = 3;
+      g.P(second).layer = 3;
+      g.game.tiles[3][g.tile(-216, 41.6, 3)] = T_GONE;
       for (let i = 0; i < ticks(4000) && g.game.phase === "run"; i++) g.game.step();
       expect(g.game.phase).not.toBe("run");
       expect(g.P(first).last).toBe(0);
@@ -299,9 +412,9 @@ describe("Sàn sập — vòng, điểm và xếp hạng", () => {
   it("tất cả cùng rơi thì vòng không có người thắng, cùng điểm", () => {
     const g = makeGame(2, 1);
     g.toRun();
-    for (const p of g.game.players) p.layer = 2;
+    for (const p of g.game.players) p.layer = 3;
     g.place({});
-    for (const p of g.game.players) g.game.tiles[2][g.tile(p.x, p.y)] = T_GONE;
+    for (const p of g.game.players) g.game.tiles[3][g.tile(p.x, p.y, 3)] = T_GONE;
     g.step(ticks(1000));
     expect(g.game.phase).toBe("over");
     expect(g.game.winner).toBeNull();
@@ -351,7 +464,8 @@ describe("Sàn sập — input sai, spam và mất kết nối", () => {
       if (before <= 0 && g.P(a).jumpT > 0) jumps++;
       g.game.tiles[0].fill(T_OK);
     }
-    expect(jumps).toBe(1);
+    // Mỗi lần nhảy tốn JUMP_MS bay + JUMP_CD hồi.
+    expect(jumps).toBe(Math.ceil(1000 / (JUMP_MS + JUMP_CD)));
     expect(g.P(a).x + 300).toBeLessThan(SPEED + 1);
     g.game.dispose();
   });
@@ -412,13 +526,13 @@ describe("Sàn sập — input sai, spam và mất kết nối", () => {
     const v = game.view("s0");
     expect(v.phase).toBe("count");
     expect(v.theme).toBe("bang");
-    expect(v.board).toBe(6);
+    expect(v.radii).toEqual(layerRadii(8));
     const count = new Map<string, number>();
     for (const p of v.players) count.set(p.skin!, (count.get(p.skin!) ?? 0) + 1);
     expect(Math.max(...count.values())).toBeLessThanOrEqual(2);
     expect(new Set(v.players.map((p) => p.color)).size).toBe(8);
     // Mỗi người xuất phát một ô khác nhau trên tầng trên cùng.
-    expect(new Set(game.players.map((p) => game.board.at(p.x, p.y))).size).toBe(8);
+    expect(new Set(game.players.map((p) => game.boards[0].at(p.x, p.y))).size).toBe(8);
     game.dispose();
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -432,14 +546,15 @@ describe("Sàn sập — cả trận qua Lobby", () => {
       let view: SanSapView | null = null;
       const snaps: { s: SanSapSnap; at: number }[] = [];
       const events: SanSapEvent[] = [];
-      const store = new TileStore(1);
+      let store = new TileStore([]);
       const session = lobby.connect(
         {
           send(m: S2C) {
             if (m.t === "room") room = m.room;
             if (m.t === "state" && m.game === "sansap") {
               view = m.view as SanSapView;
-              if (store.size !== view.tiles[0].length) Object.assign(store, new TileStore(view.tiles[0].length));
+              const sizes = view.tiles.map((t) => t.length);
+              if (store.sizes.join() !== sizes.join()) store = new TileStore(sizes);
               store.full(view.round, view.snap.t, view.tiles, Date.now());
             }
             if (m.t === "ev") {
@@ -455,7 +570,7 @@ describe("Sàn sập — cả trận qua Lobby", () => {
         },
         `10.0.2.${i + 1}`,
       );
-      return { send: (m: C2S) => session.message(m), room: () => room!, view: () => view!, snaps, events, store, close: session.close };
+      return { send: (m: C2S) => session.message(m), room: () => room!, view: () => view!, snaps, events, store: () => store, close: session.close };
     });
     clients[0].send({ t: "create", name: "P0", token: "token-ss-0-0000000" });
     const code = clients[0].room().code;
@@ -495,7 +610,7 @@ describe("Sàn sập — cả trận qua Lobby", () => {
     expect(clients[1].events.filter((e) => e.k === "out").length).toBeGreaterThanOrEqual((n - 1) * rounds);
     // Tầng ô ráp lại từ delta khớp với trạng thái đầy đủ.
     for (const c of clients) {
-      const got = c.store.st.map((l) => Array.from(l).join(""));
+      const got = c.store().st.map((l) => Array.from(l).join(""));
       expect(got).toEqual(v.tiles);
     }
     const snaps = clients[1].snaps;

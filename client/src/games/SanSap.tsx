@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SKIN_IDS, type SkinId } from "../../../server/games/bom-maps.ts";
 import { F_ALIVE, F_MOVING, F_ONLINE, ROUND_CHOICES, type SanSapEvent, type SanSapView } from "../../../server/games/sansap.ts";
-import { type Board, HEX_R, JUMP_CD, LAYERS, makeBoard, T_GONE, T_WARN, THEME_IDS, THEME_NAMES } from "../../../server/games/sansap-sim.ts";
+import { type Board, FAST_AFTER_MS, HEX_R, JUMP_CD, makeBoard, T_GONE, T_OK, T_WARN, THEME_IDS, THEME_NAMES } from "../../../server/games/sansap-sim.ts";
 import { type GameProps, Result, useSecondsLeft } from "../common.tsx";
 import { net } from "../net.ts";
 import { isTouch, landscapeFullscreen, leaveFullscreen, useCompact } from "./Bom.tsx";
@@ -21,39 +21,160 @@ export function SanSapIcon() {
   );
 }
 
-/** Góc nhìn 3/4: mặt ô vẽ thẳng từ trên xuống, thành bên lòi xuống dưới; mỗi tầng thấp hơn tầng trên GAP đơn vị. */
-const K = 1;
-const GAP = 96;
-const DARK = [0, 0.22, 0.4];
-const CRUMBLE_MS = 520;
+/** Nhìn từ trên xuống. Tầng dưới vẽ nhỏ lại theo PAR mỗi tầng (parallax) và tối dần, thấy qua các lỗ. */
+const PAR = 0.8;
+/** Độ tối trộn sẵn vào màu ô của tầng nằm dưới 1, 2 tầng (vẽ vào cache, không phủ cả màn). */
+const DIM = [0, 0.38, 0.62];
+/** Nhân vật vẽ to hơn khung gốc 96×96 cho dễ nhìn. */
+const CHAR = 1.2;
+const CRUMBLE_MS = 380;
+/** Canvas cache một tầng không quá chừng này điểm ảnh mỗi chiều. */
+const CACHE_MAX = 2048;
+/** Số ô vẽ thêm mỗi frame khi dựng lại cache một tầng. */
+const BUILD_STEP = 48;
+/** Máy chậm (trung bình frame dài hơn mức này) thì hạ độ phân giải canvas từng bước, thấp nhất 1. */
+const SLOW_FRAME_MS = 24;
 
+/** Trộn màu `hex` với trắng (t > 0) hoặc đen (t < 0). */
+function shade(hex: string, t: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const m = t < 0 ? 0 : 255;
+  const k = Math.abs(t);
+  const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (m - v) * k));
+  return `#${((1 << 24) | (c[0] << 16) | (c[1] << 8) | c[2]).toString(16).slice(1)}`;
+}
 
-/** Ảnh ô đã phủ tối theo tầng, vẽ sẵn ở độ phân giải gấp đôi cho nét. */
-const tinted = new Map<string, HTMLCanvasElement>();
-function tileImg(src: string, dark: number, w: number, h: number): CanvasImageSource | null {
-  const key = `${src}|${dark}`;
-  const c = tinted.get(key);
-  if (c) return c;
-  const im = img(src);
-  if (!im) return null;
-  const cv = document.createElement("canvas");
-  cv.width = w * 2;
-  cv.height = h * 2;
-  const x = cv.getContext("2d")!;
-  x.drawImage(im, 0, 0, cv.width, cv.height);
-  if (dark > 0) {
-    x.globalCompositeOperation = "source-atop";
-    x.fillStyle = `rgba(20,12,40,${dark})`;
-    x.fillRect(0, 0, cv.width, cv.height);
+function hexPath(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.moveTo(x + r, y);
+  for (let k = 1; k < 6; k++) ctx.lineTo(x + r * Math.cos((k * Math.PI) / 3), y + r * Math.sin((k * Math.PI) / 3));
+  ctx.closePath();
+}
+
+/** Vẽ một ô phẳng: mặt màu, viền đậm, một vòng sáng mảnh bên trong. `white` 0..1 là độ sáng trắng khi bị chạm. */
+function drawTile(ctx: CanvasRenderingContext2D, x: number, y: number, color: string, white = 0) {
+  const fill = white > 0 ? shade(color, 0.25 + 0.75 * white) : color;
+  ctx.beginPath();
+  hexPath(ctx, x, y, HEX_R - 3.5);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = white > 0 ? shade(color, -0.2 + 0.6 * white) : shade(color, -0.45);
+  ctx.stroke();
+  ctx.beginPath();
+  hexPath(ctx, x, y, HEX_R * 0.58);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(255,255,255,.35)";
+  ctx.stroke();
+}
+
+/** Một ô vẽ sẵn ra bitmap (mỗi màu một bản theo độ phân giải đang dùng) để dựng cache tầng nhanh. */
+const tileSprites = new Map<string, HTMLCanvasElement>();
+function tileSprite(color: string, res: number) {
+  const key = `${color}|${res}`;
+  let cv = tileSprites.get(key);
+  if (!cv) {
+    if (tileSprites.size > 80) tileSprites.clear();
+    const sz = Math.ceil(HEX_R * 2 * res) + 2;
+    cv = document.createElement("canvas");
+    cv.width = cv.height = sz;
+    const c = cv.getContext("2d")!;
+    c.setTransform(res, 0, 0, res, sz / 2, sz / 2);
+    drawTile(c, 0, 0, color);
+    tileSprites.set(key, cv);
   }
-  tinted.set(key, cv);
   return cv;
 }
 
-function preload(theme: SanSapView["theme"]) {
-  const a = THEME_ART[theme];
-  const list = [a.bg, FX.dust, FX.poof, FX.crown];
-  for (const l of a.layers) list.push(l.normal, l.warn, ...l.crumble);
+/** Cache một tầng: chỉ chứa các ô còn nguyên (T_OK). Ô bị chạm thì xóa khỏi cache và vẽ động. */
+interface LayerCache {
+  cv: HTMLCanvasElement;
+  res: number;
+  ver: number;
+  color: string;
+  /** Độ phân giải đã xin (res có thể nhỏ hơn nếu chạm CACHE_MAX). */
+  want: number;
+  /** Số ô đã vẽ xong (dựng dần qua nhiều frame). */
+  done: number;
+}
+
+/** Bắt đầu dựng cache một tầng vào canvas `cv` (có sẵn thì dùng lại). Gọi `stepLayer` để vẽ ô. */
+function startLayer(cv: HTMLCanvasElement | undefined, board: Board, color: string, want: number, ver: number): LayerCache {
+  const w = Math.min(CACHE_MAX, Math.ceil(board.halfW * 2 * want) + 4);
+  const h = Math.min(CACHE_MAX, Math.ceil(board.halfH * 2 * want) + 4);
+  const res = Math.min(want, (w - 4) / (board.halfW * 2), (h - 4) / (board.halfH * 2));
+  cv ??= document.createElement("canvas");
+  if (cv.width !== w || cv.height !== h) {
+    cv.width = w;
+    cv.height = h;
+  }
+  const ctx = cv.getContext("2d")!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return { cv, res, ver, color, want, done: 0 };
+}
+
+/** Vẽ tiếp tối đa `max` ô còn nguyên; trả về true khi xong cả tầng. */
+function stepLayer(c: LayerCache, board: Board, st: Uint8Array, max: number) {
+  const ctx = c.cv.getContext("2d")!;
+  const sp = tileSprite(c.color, c.res);
+  const o = sp.width / 2;
+  const { width: w, height: h } = c.cv;
+  const end = Math.min(board.tiles.length, c.done + max);
+  for (let i = c.done; i < end; i++) {
+    if (st[i] !== T_OK) continue;
+    const t = board.tiles[i];
+    ctx.drawImage(sp, w / 2 + t.x * c.res - o, h / 2 + t.y * c.res - o);
+  }
+  c.done = end;
+  return end >= board.tiles.length;
+}
+
+/** Xóa một ô khỏi cache (ô vừa bị chạm), không phải vẽ lại cả tầng. */
+function eraseTile(c: LayerCache, board: Board, i: number) {
+  const ctx = c.cv.getContext("2d")!;
+  const t = board.tiles[i];
+  ctx.save();
+  ctx.setTransform(c.res, 0, 0, c.res, c.cv.width / 2, c.cv.height / 2);
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.beginPath();
+  hexPath(ctx, t.x, t.y, HEX_R - 0.5);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Nền (ảnh chủ đề phủ kín + lớp tối) dựng sẵn đúng cỡ canvas: mỗi frame chỉ chép 1:1, canvas đục nên trình duyệt khỏi ghép thêm lớp nền. */
+let bgCache: { key: string; cv: HTMLCanvasElement } | null = null;
+function bgLayer(src: string, w: number, h: number) {
+  const key = `${src}|${w}x${h}`;
+  if (bgCache?.key === key) return bgCache.cv;
+  const im = img(src, bgScale(Math.max(w / 1600, h / 900)));
+  const cv = bgCache?.cv ?? document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  const c = cv.getContext("2d", { alpha: false })!;
+  c.fillStyle = "#1d1830";
+  c.fillRect(0, 0, w, h);
+  if (im) {
+    const s = Math.max(w / im.width, h / im.height);
+    c.drawImage(im, (w - im.width * s) / 2, (h - im.height * s) / 2, im.width * s, im.height * s);
+  }
+  c.fillStyle = "rgba(14,10,32,.62)";
+  c.fillRect(0, 0, w, h);
+  if (im) bgCache = { key, cv };
+  return cv;
+}
+
+/** Chỉ ghi DOM khi chữ đổi, tránh tính lại layout mỗi frame. */
+function setText(el: HTMLElement | null, t: string) {
+  if (el && el.textContent !== t) el.textContent = t;
+}
+
+function hexPoints(x: number, y: number, r: number) {
+  return [...Array(6)].map((_, k) => `${(x + r * Math.cos((k * Math.PI) / 3)).toFixed(1)},${(y + r * Math.sin((k * Math.PI) / 3)).toFixed(1)}`).join(" ");
+}
+
+function preload() {
+  const list = [FX.dust, FX.poof, FX.crown, ...Object.values(THEME_ART).map((t) => t.bg)];
   for (const s of SKIN_IDS) {
     const k = SKIN_ART[s];
     list.push(k.idle, ...k.walk, k.avatar, EXTRA_POSE[s].jump, EXTRA_POSE[s].fall, EXTRA_POSE[s].win);
@@ -74,7 +195,7 @@ export function SanSap(props: GameProps<SanSapView>) {
   useEffect(() => {
     document.body.classList.toggle("bom-play-active", playing);
   }, [playing]);
-  useEffect(() => preload(props.view.theme), [props.view.theme]);
+  useEffect(preload, []);
   return playing ? <SanSapPlay {...props} /> : <SanSapSetup {...props} />;
 }
 
@@ -94,7 +215,7 @@ function SanSapSetup({ view, room, me }: GameProps<SanSapView>) {
         <h2>Sàn sập</h2>
         <span className="bom-secs">{secs}s</span>
       </div>
-      <p className="muted">Đứng lên ô nào ô đó sập. Rơi qua lỗ là xuống tầng dưới, rơi khỏi tầng 3 là bị loại. Nhảy (Space / nút Nhảy) để vượt lỗ. Ai trụ lại cuối cùng thắng vòng.</p>
+      <p className="muted">Chạm chân vào ô nào thì ô đó sáng trắng rồi sập sau khoảng 1 giây. Rơi qua lỗ là xuống tầng dưới (rộng hơn), rơi khỏi tầng cuối là bị loại. Đang bay thì không làm sập ô: nhảy lò cò (Space / nút Nhảy) để tiết kiệm sàn. Ai trụ lại cuối cùng thắng vòng.</p>
       <div className="bom-box">
         <h3>Chọn nhân vật {cap > 1 && <small className="muted">(mỗi con tối đa {cap} người, phân biệt bằng màu tên)</small>}</h3>
         <div className="bom-skins">
@@ -121,9 +242,11 @@ function SanSapSetup({ view, room, me }: GameProps<SanSapView>) {
                 <span className="bom-rand">?</span>
               ) : (
                 <span className="ss-theme" style={{ backgroundImage: `url("${THEME_ART[t].bg}")` }}>
-                  {THEME_ART[t].layers.map((l, i) => (
-                    <img key={i} src={l.normal} alt="" style={{ left: `${18 + i * 22}%`, top: `${14 + i * 18}%` }} />
-                  ))}
+                  <svg viewBox="0 0 160 90" aria-hidden="true">
+                    {THEME_ART[t].floors.map((c, i) => (
+                      <polygon key={i} points={hexPoints(22 + i * 29, i % 2 ? 56 : 36, 15)} fill={c} stroke={shade(c, -0.45)} strokeWidth="2.5" />
+                    ))}
+                  </svg>
                 </span>
               )}
               <b>{t === "random" ? "Ngẫu nhiên" : THEME_NAMES[t]}</b>
@@ -159,6 +282,7 @@ interface Fx {
   kind: "dust" | "poof";
   x: number;
   y: number;
+  layer: number;
   at: number;
   life: number;
   vx?: number;
@@ -174,7 +298,9 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
   const touch = compact || isTouch();
   const meIdx = view.players.findIndex((p) => p.id === me);
   const meAlive = meIdx >= 0 && view.players[meIdx].alive;
-  const board = makeBoard(view.board);
+  const radiiKey = view.radii.join(",");
+  const boards = useMemo(() => radiiKey.split(",").map((n) => makeBoard(Number(n))), [radiiKey]);
+  const LAYERS = boards.length;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const layerRef = useRef<HTMLSpanElement>(null);
   const aliveRef = useRef<HTMLSpanElement>(null);
@@ -187,11 +313,17 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
   const compactRef = useRef(compact);
   compactRef.current = compact;
   const crumbleRef = useRef<{ l: number; i: number; at: number }[]>([]);
+  /** Ô vừa rời trạng thái T_OK, chờ xóa khỏi cache tầng. */
+  const erasedRef = useRef<{ l: number; i: number }[]>([]);
   const storeRef = useRef<TileStore | null>(null);
-  if (!storeRef.current || storeRef.current.size !== board.tiles.length) {
-    storeRef.current = new TileStore(board.tiles.length, (l, i, st) => {
-      if (st === T_GONE) crumbleRef.current.push({ l, i, at: performance.now() });
-    });
+  if (!storeRef.current || storeRef.current.sizes.join() !== boards.map((b) => b.tiles.length).join()) {
+    storeRef.current = new TileStore(
+      boards.map((b) => b.tiles.length),
+      (l, i, st, prev) => {
+        if (prev === T_OK) erasedRef.current.push({ l, i });
+        if (st === T_GONE) crumbleRef.current.push({ l, i, at: performance.now() });
+      },
+    );
   }
   const netRef = useRef<SanSapNet | null>(null);
   if (!netRef.current || netRef.current.meIdx !== meIdx) {
@@ -217,7 +349,7 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
           n.onSnap(e, now);
           storeRef.current?.delta(e.rd, e.t, e.d, now);
         } else if (e.k === "out") {
-          fxRef.current.push({ kind: "poof", x: e.x, y: e.y * K + (LAYERS - 0.4) * GAP, at: now, life: 700 });
+          fxRef.current.push({ kind: "poof", x: e.x, y: e.y, layer: (storeRef.current?.sizes.length ?? 1) - 1, at: now, life: 700 });
         }
       }),
     [],
@@ -336,9 +468,21 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
     let raf = 0;
     let last = performance.now();
     const air: boolean[] = [];
+    const NL = boards.length;
+    /** Cache từng tầng, kèm độ phân giải mong muốn lúc dựng. */
+    const caches: (LayerCache | undefined)[] = [];
+    /** Cache đang dựng dần (đổi tầng/độ tối/tỉ lệ): xong mới thay cache cũ, tránh frame giật vì dựng cả tầng một lúc. */
+    const pending: (LayerCache | undefined)[] = [];
+    const spare: (HTMLCanvasElement | undefined)[] = [];
+    let cam: { x: number; y: number; d: number; sc: number } | null = null;
+    // Độ phân giải tự hạ khi máy không kịp (chép canvas lên màn tốn tỉ lệ với số điểm ảnh).
+    let dprCap = Infinity;
+    let slowSum = 0;
+    let slowN = 0;
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
-      const dt = Math.min(100, now - last);
+      const gap = now - last;
+      const dt = Math.min(100, gap);
       last = now;
       const cv = canvasRef.current;
       const n = netRef.current;
@@ -348,8 +492,16 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
       const v = viewRef.current;
       const snap = n.latest();
       if (!snap) return;
-      const ctx = cv.getContext("2d")!;
-      const dpr = renderDpr();
+      const ctx = cv.getContext("2d", { alpha: false })!;
+      if (gap < 250) {
+        slowSum += gap;
+        if (++slowN === 40) {
+          const cur = Math.min(dprCap, renderDpr());
+          if (slowSum / slowN > SLOW_FRAME_MS && cur > 1) dprCap = Math.max(1, cur - 0.25);
+          slowSum = slowN = 0;
+        }
+      }
+      const dpr = Math.min(dprCap, renderDpr());
       const cw = cv.clientWidth;
       const ch = cv.clientHeight;
       if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) {
@@ -359,58 +511,57 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
       const theme = THEME_ART[v.theme];
       const my = n.meIdx >= 0 && v.players[n.meIdx]?.alive ? n.myPose(now) : null;
       const poses: (Pose | null)[] = v.players.map((_, i) => (i === n.meIdx && my ? my : n.pose(i, now)));
-      const sy = (p: { y: number; depth: number }) => p.y * K + p.depth * GAP;
 
-      // Camera.
-      const minY = -board.halfH * K - 100;
-      const maxY = board.halfH * K + (LAYERS - 1) * GAP + 70;
-      const W = board.halfW * 2 + 40;
-      const H = maxY - minY;
-      const fit = Math.min(cw / W, ch / H);
-      let scale = fit;
-      let cx = 0;
-      let cy = (minY + maxY) / 2;
+      // Ô vừa bị chạm: xóa khỏi cache (cache cũ hơn bàn hiện tại thì sẽ dựng lại cả tầng bên dưới).
+      for (const e of erasedRef.current.splice(0)) {
+        for (const c of [caches[e.l], pending[e.l]]) if (c && c.ver === store.ver) eraseTile(c, boards[e.l], e.i);
+      }
+
+      // Camera: bám người chơi (hoặc người còn sống khi đang xem), độ sâu theo tầng người đó, mượt khi rơi tầng.
+      const focus = my ?? poses.find((p) => p && p.flags & F_ALIVE) ?? null;
+      const fd = Math.min(NL - 1, focus?.depth ?? 0);
+      const fb = boards[Math.min(NL - 1, Math.round(fd))];
       const zoomed = compactRef.current;
-      if (zoomed) {
-        scale = Math.max(fit, ch / 470);
-        const focus = my ?? poses.find((p, i) => p && v.players[i].alive) ?? null;
-        if (focus) {
-          cx = focus.x;
-          cy = sy(focus) - 40;
-        }
-        const hw = cw / scale / 2;
-        const hh = ch / scale / 2;
-        cx = hw * 2 >= W ? 0 : Math.max(-W / 2 + hw, Math.min(W / 2 - hw, cx));
-        cy = hh * 2 >= H ? (minY + maxY) / 2 : Math.max(minY + hh, Math.min(maxY - hh, cy));
-      }
+      const fit = Math.min(cw / (fb.halfW * 2 + 60), ch / (fb.halfH * 2 + 60));
+      const tsc = zoomed ? ch / 540 : Math.max(fit, Math.min(cw, ch) / 1100);
+      const hw = cw / tsc / 2;
+      const hh = ch / tsc / 2;
+      const tx = hw >= fb.halfW + 30 ? 0 : Math.max(-fb.halfW - 30 + hw, Math.min(fb.halfW + 30 - hw, focus?.x ?? 0));
+      const ty = hh >= fb.halfH + 30 ? 0 : Math.max(-fb.halfH - 30 + hh, Math.min(fb.halfH + 30 - hh, focus?.y ?? 0));
+      if (!cam) cam = { x: tx, y: ty, d: fd, sc: tsc };
+      const ease = 1 - Math.exp(-dt / 90);
+      cam.x += (tx - cam.x) * ease;
+      cam.y += (ty - cam.y) * ease;
+      cam.d += (fd - cam.d) * Math.min(1, ease * 2);
+      if (Math.abs(fd - cam.d) < 0.01) cam.d = fd;
+      cam.sc += (tsc - cam.sc) * ease;
+      if (Math.abs(tsc - cam.sc) < tsc * 0.002) cam.sc = tsc;
+      const C = cam;
+      /** Hệ số phóng của vật ở độ sâu `d` (tầng dưới nhỏ lại, tâm phóng là giữa màn). */
+      const kAt = (d: number) => C.sc * Math.pow(PAR, d - C.d);
+      const world = (d: number) => {
+        const k = kAt(d);
+        ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (cw / 2 - C.x * k), dpr * (ch / 2 - C.y * k));
+        return k;
+      };
 
-      // Nền phủ kín khung.
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const bg = img(theme.bg, bgScale(Math.max(cw / 1600, ch / 900) * dpr));
-      if (bg) {
-        const s = Math.max(cw / 1600, ch / 900);
-        ctx.drawImage(bg, (cw - 1600 * s) / 2, (ch - 900 * s) / 2, 1600 * s, 900 * s);
-      } else {
-        ctx.fillStyle = "#3a3350";
-        ctx.fillRect(0, 0, cw, ch);
-      }
-      ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (cw / 2 - cx * scale), dpr * (ch / 2 - cy * scale));
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.drawImage(bgLayer(theme.bg, cv.width, cv.height), 0, 0);
 
       // Bụi khi nhảy và khi đáp đất.
       poses.forEach((p, i) => {
         if (!p) return;
         const was = air[i] ?? false;
         if (p.air !== was && p.flags & F_ALIVE) {
-          for (let k = 0; k < 4; k++) fxRef.current.push({ kind: "dust", x: p.x + (k - 1.5) * 10, y: sy(p), at: now, life: 380, vx: (k - 1.5) * 30 });
+          for (let k = 0; k < 4; k++) fxRef.current.push({ kind: "dust", x: p.x + (k - 1.5) * 10, y: p.y + 6, layer: Math.round(p.depth), at: now, life: 380, vx: (k - 1.5) * 30 });
         }
         air[i] = p.air;
       });
 
-      const [tw, th] = theme.tileSize;
-      const [ax, ay] = theme.tileAnchor;
-      const scaleR = HEX_R / 48;
       const crumbles = (crumbleRef.current = crumbleRef.current.filter((c) => now - c.at < CRUMBLE_MS));
-      const bucket = (p: Pose) => Math.min(LAYERS, Math.ceil(p.depth - 1e-3));
+      const bucket = (p: Pose) => Math.min(NL, Math.ceil(p.depth - 1e-3));
+      const myLayer = Math.round(C.d);
 
       const drawPlayer = (i: number, p: Pose, ghost: boolean) => {
         const pl = v.players[i];
@@ -418,41 +569,48 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
         const sk = SKIN_ART[pl.skin];
         const ex = EXTRA_POSE[pl.skin];
         const alive = !!(p.flags & F_ALIVE);
-        if (!alive && p.depth >= LAYERS - 1e-3) return;
+        if (!alive && p.depth >= NL - 1e-3) return;
         const moving = !!(p.flags & F_MOVING) || (i === n.meIdx && (n.want.dx !== 0 || n.want.dy !== 0) && snap.ph === "run");
         const frac = p.depth - Math.floor(p.depth);
-        const falling = frac > 1e-3 || p.depth > LAYERS - 1;
-        const bx = p.x;
-        const by = sy(p);
-        let s = 1;
-        let alpha = !!(p.flags & F_ONLINE) ? 1 : 0.55;
-        if (p.depth > LAYERS - 1) {
-          const f = Math.min(1, p.depth - (LAYERS - 1));
-          s = 1 - 0.6 * f;
+        const falling = frac > 1e-3 || p.depth > NL - 1;
+        world(p.depth);
+        let s = CHAR;
+        let alpha = p.flags & F_ONLINE ? 1 : 0.55;
+        if (p.depth > NL - 1) {
+          const f = Math.min(1, p.depth - (NL - 1));
+          s *= 1 - 0.6 * f;
           alpha *= 1 - f;
-        } else if (falling) {
-          s = 1 - 0.18 * Math.sin(Math.PI * frac);
-          alpha *= 1 - 0.35 * Math.sin(Math.PI * frac);
         }
-        if (ghost) alpha *= 0.3;
-        // Bóng đổ: chỉ khi dưới chân là ô còn nguyên.
-        const layer = Math.round(p.depth);
-        if (!ghost && !falling && store.solid(layer, board.at(p.x, p.y))) {
-          ctx.fillStyle = "rgba(0,0,0,.25)";
-          ctx.beginPath();
-          ctx.ellipse(bx, by, 22 - p.z * 0.12, 8 - p.z * 0.04, 0, 0, Math.PI * 2);
-          ctx.fill();
+        if (ghost) alpha *= 0.35;
+        ctx.globalAlpha = alpha;
+        // Vòng màu dưới chân (luôn ở mặt sàn kể cả khi đang nhảy), kèm bóng khi dưới chân còn ô.
+        if (!falling) {
+          const layer = Math.round(p.depth);
+          if (!ghost && store.solid(layer, boards[layer]?.at(p.x, p.y) ?? -1)) {
+            ctx.fillStyle = "rgba(0,0,0,.3)";
+            ctx.beginPath();
+            ctx.ellipse(p.x, p.y, 25 - p.z * 0.1, 13 - p.z * 0.05, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.lineWidth = 5;
           ctx.strokeStyle = pl.color;
-          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, 27, 14, 0, 0, Math.PI * 2);
           ctx.stroke();
+          if (i === n.meIdx) {
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = "#fff";
+            ctx.beginPath();
+            ctx.ellipse(p.x, p.y, 32, 17.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
         const win = v.phase !== "run" && v.phase !== "count" && v.winner === pl.id;
         const frame = falling ? ex.fall : p.air ? ex.jump : win ? ex.win : moving ? sk.walk[Math.floor(now / 130) % 2] : sk.idle;
         const im = img(frame) ?? img(sk.idle);
         const bob = p.air || falling ? 0 : moving ? Math.abs(Math.sin(now / 75)) * 6 : Math.sin(now / 300) * 1.2;
         ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.translate(bx, by - p.z - bob);
+        ctx.translate(p.x, p.y - p.z - bob);
         ctx.scale(p.face < 0 ? -s : s, s);
         if (im) ctx.drawImage(im, -48, -88, 96, 96);
         else {
@@ -465,39 +623,76 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
         if (win && !ghost) {
           const c = img(FX.crown);
           // Đáy vương miện (24,42) đặt lên đỉnh đầu, khoảng (49,14) trong khung 96×96.
-          if (c) ctx.drawImage(c, bx + 1 - 24, by - p.z - 74 - 42 + Math.sin(now / 200) * 3, 48, 48);
+          if (c) ctx.drawImage(c, p.x + CHAR - 24, p.y - p.z - 74 * CHAR - 42 + Math.sin(now / 200) * 3, 48, 48);
         }
+        ctx.globalAlpha = 1;
       };
 
-      // Vẽ từ tầng dưới lên trên. Người đang rơi giữa hai tầng vẽ cùng tầng dưới.
-      for (let L = LAYERS; L >= 0; L--) {
-        if (L < LAYERS) {
-          const art = theme.layers[L];
-          const dark = DARK[L];
-          const st = store.st[L];
-          const broken = new Map<number, number>();
-          for (const c of crumbles) if (c.l === L) broken.set(c.i, c.at);
-          // Ô theo y tăng dần (cùng y thì x tăng dần) để mặt trên ô dưới che thành bên ô trên.
-          for (let i = 0; i < board.tiles.length; i++) {
-            const t = board.tiles[i];
-            let x = t.x;
-            const y = t.y * K + L * GAP;
-            let src = art.normal;
-            if (st[i] === T_GONE) {
-              const at = broken.get(i);
-              if (at === undefined) continue;
-              const f = (now - at) / CRUMBLE_MS;
-              src = art.crumble[Math.min(2, Math.floor(f * 3))];
-              ctx.globalAlpha = Math.max(0, 1 - f * f);
-            } else if (st[i] === T_WARN) {
-              const el = now - store.at[L][i];
-              x += Math.sin(now / 22 + i) * (1 + 2 * Math.min(1, el / 800));
-              src = art.warn;
+      // Vẽ từ tầng sâu nhất còn thấy (2 tầng dưới) lên tới tầng đang đứng; tầng vừa rơi qua phóng to và mờ đi.
+      const top = Math.max(0, Math.floor(C.d - 0.45));
+      const bottom = Math.min(NL - 1, Math.floor(C.d) + 2);
+      // Cache dựng theo tầng camera sắp tới (không theo lúc đang chuyển), mỗi frame dựng lại tối đa một tầng để khỏi giật.
+      const goal = Math.round(fd);
+      let rebuilt = false;
+      for (let L = NL; L >= top; L--) {
+        const rel = L - C.d;
+        const alpha = rel < 0 ? Math.max(0, 1 + rel * 2.2) : 1;
+        if (L <= bottom && alpha > 0.02) {
+          const board = boards[L];
+          const color = shade(theme.floors[L % theme.floors.length], -DIM[Math.max(0, Math.min(2, L - goal))]);
+          const k = kAt(L);
+          // Cache dựng đúng tỉ lệ màn lúc camera đứng yên để blit 1:1 (nhanh nhất); đang chuyển thì blit co giãn cache cũ.
+          const want = tsc * Math.pow(PAR, L - goal) * dpr;
+          let c = caches[L];
+          if (!c || c.ver !== store.ver) {
+            c = caches[L] = startLayer(c?.cv, board, color, want, store.ver);
+            stepLayer(c, board, store.st[L], Infinity);
+            pending[L] = undefined;
+          } else if (c.color !== color || c.want !== want) {
+            let p = pending[L];
+            if (!p || p.ver !== store.ver || p.color !== color || p.want !== want) p = pending[L] = startLayer(p?.cv ?? spare[L], board, color, want, store.ver);
+            if (!rebuilt && stepLayer(p, board, store.st[L], BUILD_STEP)) {
+              spare[L] = c.cv;
+              c = caches[L] = p;
+              pending[L] = undefined;
             }
-            const im = tileImg(src, dark, tw, th);
-            if (im) ctx.drawImage(im, x - ax * scaleR, y - ay * scaleR, tw * scaleR, th * scaleR);
-            ctx.globalAlpha = 1;
+            rebuilt = true;
           }
+          ctx.globalAlpha = alpha;
+          if (Math.abs(c.res - k * dpr) < 1e-6) {
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.drawImage(c.cv, Math.round(dpr * (cw / 2 - C.x * k) - c.cv.width / 2), Math.round(dpr * (ch / 2 - C.y * k) - c.cv.height / 2));
+          } else {
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            const w = (c.cv.width / c.res) * k;
+            const h = (c.cv.height / c.res) * k;
+            ctx.drawImage(c.cv, cw / 2 - C.x * k - w / 2, ch / 2 - C.y * k - h / 2, w, h);
+          }
+          // Ô bị chạm: sáng trắng, rung mạnh dần; ô sập: co lại, rơi xuống, mờ đi.
+          world(L);
+          const st = store.st[L];
+          const at = store.at[L];
+          for (let i = 0; i < st.length; i++) {
+            if (st[i] !== T_WARN) continue;
+            const t = board.tiles[i];
+            const el = now - at[i];
+            const white = el < 120 ? el / 120 : 0.8 + 0.2 * Math.sin(el / 40);
+            const amp = 0.8 + 3.2 * Math.min(1, el / 900);
+            drawTile(ctx, t.x + Math.sin(now / 24 + i * 1.7) * amp, t.y + Math.cos(now / 31 + i) * amp * 0.5, color, white);
+          }
+          for (const cr of crumbles) {
+            if (cr.l !== L) continue;
+            const t = board.tiles[cr.i];
+            const f = (now - cr.at) / CRUMBLE_MS;
+            ctx.save();
+            ctx.globalAlpha = alpha * (1 - f);
+            ctx.translate(t.x, t.y + f * 16);
+            ctx.rotate((cr.i % 2 ? 1 : -1) * f * 0.5);
+            ctx.scale(1 - 0.4 * f, 1 - 0.4 * f);
+            drawTile(ctx, 0, 0, color, 1 - f * 0.7);
+            ctx.restore();
+          }
+          ctx.globalAlpha = 1;
         }
         const here = poses
           .map((p, i) => ({ p, i }))
@@ -505,28 +700,9 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
           .sort((a, b) => a.p.y - b.p.y);
         for (const { p, i } of here) drawPlayer(i, p, false);
       }
-      // Bóng mờ cho người ở tầng dưới bị tầng trên che.
+      // Bóng mờ cho người ở tầng dưới bị sàn che.
       poses.forEach((p, i) => {
-        if (p && p.flags & F_ALIVE && bucket(p) > 0) drawPlayer(i, p, true);
-      });
-      // Tên.
-      ctx.font = "700 14px 'Be Vietnam Pro', system-ui, sans-serif";
-      ctx.textAlign = "center";
-      poses.forEach((p, i) => {
-        if (!p || !(p.flags & F_ALIVE)) return;
-        const pl = v.players[i];
-        const t = i === n.meIdx ? `${pl.name} (bạn)` : pl.name;
-        const w = ctx.measureText(t).width + 12;
-        const y = sy(p) + 8;
-        ctx.fillStyle = i === n.meIdx ? "#ffc93c" : "rgba(255,250,240,.92)";
-        ctx.strokeStyle = pl.color;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.roundRect(p.x - w / 2, y, w, 19, 8);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = "#1f1a2e";
-        ctx.fillText(t, p.x, y + 14.5);
+        if (p && p.flags & F_ALIVE && bucket(p) > myLayer) drawPlayer(i, p, true);
       });
 
       // Hiệu ứng.
@@ -534,40 +710,70 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
       for (const f of fxRef.current) {
         const t = (now - f.at) / f.life;
         const im = img(f.kind === "dust" ? FX.dust : FX.poof);
+        if (!im) continue;
+        world(f.layer);
         const s = f.kind === "dust" ? 14 + t * 18 : 50 + t * 60;
         ctx.globalAlpha = 1 - t;
         // Tâm bụi ở (16,20)/32, tâm poof ở giữa ảnh.
         const oy = f.kind === "dust" ? (s * 20) / 32 + t * 10 : s / 2;
-        if (im) ctx.drawImage(im, f.x + (f.vx ?? 0) * t - s / 2, f.y - oy, s, s);
+        ctx.drawImage(im, f.x + (f.vx ?? 0) * t - s / 2, f.y - oy, s, s);
         ctx.globalAlpha = 1;
       }
 
+      // Tên (cỡ chữ cố định trên màn, theo vị trí đã phóng của từng người).
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (zoomed) drawMinimap(ctx, cw, v, board, store, poses, n.meIdx, my);
+      ctx.font = "700 13px 'Be Vietnam Pro', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      poses.forEach((p, i) => {
+        if (!p || !(p.flags & F_ALIVE)) return;
+        const pl = v.players[i];
+        const k = kAt(p.depth);
+        const x = cw / 2 + (p.x - C.x) * k;
+        const y = ch / 2 + (p.y - C.y) * k + 18 * k + 2;
+        const t = i === n.meIdx ? `${pl.name} (bạn)` : pl.name;
+        const w = ctx.measureText(t).width + 12;
+        ctx.globalAlpha = bucket(p) > myLayer ? 0.55 : 1;
+        ctx.fillStyle = i === n.meIdx ? "#ffc93c" : "rgba(255,250,240,.92)";
+        ctx.strokeStyle = pl.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(x - w / 2, y, w, 18, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#1f1a2e";
+        ctx.fillText(t, x, y + 13.5);
+      });
+      ctx.globalAlpha = 1;
+
+      if (zoomed) drawMinimap(ctx, cw, v, boards, caches[Math.min(NL - 1, myLayer)], poses, n.meIdx, Math.min(NL - 1, myLayer));
       const sinceSnap = now - n.latestAt();
       if (snap.ph === "count") bigText(ctx, cw, ch, String(Math.max(1, Math.ceil((snap.c - sinceSnap) / 1000))), 1);
       else if (snap.ph === "run" && snap.e + sinceSnap < 800) bigText(ctx, cw, ch, "Chạy!", 0.8);
 
       // HUD không cần render lại React.
       const alive = v.players.filter((_, i) => (snap.p[i]?.[3] ?? 0) & F_ALIVE).length;
-      if (aliveRef.current) aliveRef.current.textContent = `${alive}/${v.players.length}`;
+      setText(aliveRef.current, `${alive}/${v.players.length}`);
       if (layerRef.current) {
         const d = my?.depth ?? (n.meIdx >= 0 ? snap.p[n.meIdx]?.[4] : undefined);
-        layerRef.current.textContent = d === undefined ? "Đang xem" : d >= LAYERS ? "Đã rơi" : `Tầng ${Math.min(LAYERS, Math.floor(d) + 1)}/${LAYERS}`;
+        setText(layerRef.current, d === undefined ? "Đang xem" : d >= NL ? "Đã rơi" : `Tầng ${Math.min(NL, Math.floor(d) + 1)}/${NL}`);
       }
       if (clockRef.current) {
         const e = snap.ph === "run" ? Math.max(0, snap.e + Math.min(sinceSnap, 200)) : 0;
-        clockRef.current.textContent = snap.ph === "run" ? fmt(e) : "0:00";
-        clockRef.current.parentElement?.classList.toggle("fast", e >= 60_000);
+        setText(clockRef.current, snap.ph === "run" ? fmt(e) : "0:00");
+        const fast = e >= FAST_AFTER_MS;
+        const box = clockRef.current.parentElement;
+        if (box && box.classList.contains("fast") !== fast) box.classList.toggle("fast", fast);
       }
       if (jumpRef.current && n.pred) {
-        jumpRef.current.style.setProperty("--cd", String(Math.max(0, n.pred.jumpCd) / JUMP_CD));
-        jumpRef.current.classList.toggle("ready", n.pred.jumpCd <= 0 && n.pred.jumpT <= 0);
+        const cd = (Math.round((Math.max(0, n.pred.jumpCd) / JUMP_CD) * 20) / 20).toString();
+        if (jumpRef.current.style.getPropertyValue("--cd") !== cd) jumpRef.current.style.setProperty("--cd", cd);
+        const ready = n.pred.jumpCd <= 0 && n.pred.jumpT <= 0;
+        if (jumpRef.current.classList.contains("ready") !== ready) jumpRef.current.classList.toggle("ready", ready);
       }
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [board]);
+  }, [boards]);
 
   const standings = useMemo(() => [...view.players].sort((a, b) => b.total - a.total || b.wins - a.wins || (b.last ?? 0) - (a.last ?? 0)), [view.players]);
   const winner = view.winner ? view.players.find((p) => p.id === view.winner) : undefined;
@@ -606,7 +812,7 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
         <span className="bom-round" title="Số người còn trên sàn">
           Còn <span ref={aliveRef}>{view.players.length}</span>
         </span>
-        <span className="bom-round ss-clock" title="Thời gian vòng (sau 1 phút sàn sập nhanh hơn)">
+        <span className="bom-round ss-clock" title="Thời gian vòng (sau 1 phút ô sập nhanh dần, sau 1 phút rưỡi có ô tự nứt)">
           <span ref={clockRef}>0:00</span>
         </span>
         <span className="bom-round">
@@ -678,20 +884,29 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
           </div>
         )}
       </div>
-      {!touch && meIdx >= 0 && <p className="muted center bom-help">WASD hoặc phím mũi tên để chạy, Space để nhảy qua lỗ. Sau 1 phút sàn sập nhanh hơn.</p>}
+      {!touch && meIdx >= 0 && <p className="muted center bom-help">WASD hoặc phím mũi tên để chạy, Space để nhảy. Đang bay không làm sập ô: nhảy lò cò để tiết kiệm sàn. Sau 1 phút ô sập nhanh dần.</p>}
     </div>
   );
 }
 
-function drawMinimap(ctx: CanvasRenderingContext2D, cw: number, v: SanSapView, board: Board, store: TileStore, poses: (Pose | null)[], meIdx: number, my: Pose | null) {
+function drawMinimap(
+  ctx: CanvasRenderingContext2D,
+  cw: number,
+  v: SanSapView,
+  boards: Board[],
+  cache: LayerCache | undefined,
+  poses: (Pose | null)[],
+  meIdx: number,
+  layer: number,
+) {
+  const board = boards[layer];
   const W = 100;
   const s = W / (board.halfW * 2);
   const H = board.halfH * 2 * s;
   const x0 = cw - W - 8;
   const y0 = 8;
-  const layer = Math.min(LAYERS - 1, Math.round(my?.depth ?? 0));
   ctx.save();
-  ctx.fillStyle = "rgba(31,26,46,.55)";
+  ctx.fillStyle = "rgba(31,26,46,.6)";
   ctx.strokeStyle = "#1f1a2e";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -700,14 +915,11 @@ function drawMinimap(ctx: CanvasRenderingContext2D, cw: number, v: SanSapView, b
   ctx.stroke();
   const ox = x0 + W / 2;
   const oy = y0 + H / 2;
-  const st = store.st[layer];
-  for (let i = 0; i < board.tiles.length; i++) {
-    if (st[i] === T_GONE) continue;
-    const t = board.tiles[i];
-    ctx.fillStyle = st[i] === T_WARN ? "#ff8a8a" : ["#fff4e0", "#ffd6e7", "#d9b38c"][layer];
-    ctx.beginPath();
-    ctx.arc(ox + t.x * s, oy + t.y * s, HEX_R * s * 0.82, 0, Math.PI * 2);
-    ctx.fill();
+  // Thu nhỏ luôn cache của tầng, không vẽ lại từng ô.
+  if (cache) {
+    const w = (cache.cv.width / cache.res) * s;
+    const h = (cache.cv.height / cache.res) * s;
+    ctx.drawImage(cache.cv, ox - w / 2, oy - h / 2, w, h);
   }
   v.players.forEach((p, i) => {
     const q = poses[i];

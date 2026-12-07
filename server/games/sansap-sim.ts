@@ -11,22 +11,28 @@ export const TICK_MS = 1000 / TICK_HZ;
 /** Bán kính ô lục giác (flat-top), tính từ tâm tới đỉnh. */
 export const HEX_R = 48;
 export const SQRT3 = Math.sqrt(3);
-export const LAYERS = 3;
 /** Bán kính va chạm giữa hai người chơi. */
 export const PLAYER_R = 20;
 
-export const SPEED = 250;
-export const JUMP_MS = 500;
-/** Hồi nhảy, tính từ lúc chạm đất. */
-export const JUMP_CD = 800;
+export const SPEED = 210;
+export const JUMP_MS = 600;
+/** Hồi nhảy, tính từ lúc chạm đất. Ngắn để nhảy lò cò (mỗi lần đáp chỉ kích một ô). */
+export const JUMP_CD = 200;
 export const JUMP_H = 56;
 /** Rơi từ tầng này xuống tầng dưới. */
 export const FALL_MS = 600;
 /** Đứng lên ô thì ô sập sau chừng này. */
-export const WARN_MS = 800;
-/** Sau `FAST_AFTER_MS` trong vòng, ô sập nhanh hơn. */
-export const WARN_FAST_MS = 500;
+export const WARN_MS = 1000;
+/** Nhanh nhất về cuối vòng. */
+export const WARN_MIN_MS = 700;
+/** Từ lúc này ô sập nhanh dần, 5 ms mỗi giây, tới `WARN_MIN_MS`. */
 export const FAST_AFTER_MS = 60_000;
+/** Đầu vòng chưa ô nào bị kích. */
+export const GRACE_MS = 3000;
+/** Từ lúc này thỉnh thoảng có ô tự nứt. */
+export const CRACK_AFTER_MS = 90_000;
+/** Đẩy nhẹ: người đứng yên chỉ bị đẩy chừng này phần chỗ chồng lên nhau, phần còn lại người lao vào tự chịu. */
+export const PUSH_SHARE = 0.05;
 
 export const PLAYER_COLORS = ["#ff5a4e", "#2f80ed", "#f5a623", "#17a673", "#9b51e0", "#e84393", "#00a8b5", "#8d6e63"];
 
@@ -54,9 +60,10 @@ export interface Board {
   halfH: number;
 }
 
-/** 2–3 người: bàn bán kính 5 (91 ô); 4–8 người: bán kính 6 (127 ô). */
-export function boardRadius(players: number) {
-  return players <= 3 ? 5 : 6;
+/** Bán kính từng tầng (số ô từ tâm ra mép), tầng 0 trên cùng. Tầng dưới rộng hơn tầng trên. */
+export function layerRadii(players: number): number[] {
+  if (players <= 3) return [6, 7, 8, 9];
+  return players <= 5 ? [6, 7, 8, 9, 10] : [7, 8, 9, 10, 11];
 }
 
 export function hexCenter(q: number, r: number): [number, number] {
@@ -164,10 +171,10 @@ export function stepMove(s: MoveState, inp: MoveInput, dt: number): boolean {
 }
 
 export function warnMs(roundElapsedMs: number) {
-  return roundElapsedMs >= FAST_AFTER_MS ? WARN_FAST_MS : WARN_MS;
+  return Math.max(WARN_MIN_MS, WARN_MS - Math.floor(Math.max(0, roundElapsedMs - FAST_AFTER_MS) / 1000) * 5);
 }
 
-/** Sau 60 s, khoảng cách giữa hai lần ô tự nứt: ngắn dần, tối thiểu 300 ms. */
+/** Từ 90 s, khoảng cách giữa hai lần ô tự nứt: 2,5 s rồi ngắn dần, tối thiểu 0,6 s. */
 export function crackGapMs(roundElapsedMs: number) {
-  return Math.max(300, 1500 - Math.floor(Math.max(0, roundElapsedMs - FAST_AFTER_MS) / 1000) * 20);
+  return Math.max(600, 2500 - Math.floor(Math.max(0, roundElapsedMs - CRACK_AFTER_MS) / 1000) * 25);
 }
