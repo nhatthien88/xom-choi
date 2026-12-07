@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HOME, legalMoves, moveHorse, ringCell } from "../server/games/cangua.ts";
-import { mask, sameWord } from "../server/games/draw.ts";
+import { mask, normalize, sameWord } from "../server/games/draw.ts";
 import { makeBoard, place } from "../server/games/gianhdat.ts";
 import { WORDS } from "../server/games/words.ts";
 
@@ -57,5 +57,9 @@ describe("vẽ đoán", () => {
   it("masks letters but keeps spaces", () => {
     expect(mask("con mèo", new Set([4]))).toBe("___ m__");
   });
-  it("has no duplicate words", () => expect(new Set(WORDS).size).toBe(WORDS.length));
+  it("has no duplicate words, even without tone marks", () => {
+    expect(new Set(WORDS).size).toBe(WORDS.length);
+    expect(new Set(WORDS.map((w) => normalize(w, true))).size).toBe(WORDS.length);
+    expect(WORDS.length).toBeGreaterThanOrEqual(380);
+  });
 });
