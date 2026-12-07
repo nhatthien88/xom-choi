@@ -1,6 +1,6 @@
 import type { Ranked } from "../../shared/protocol.ts";
 import {
-  BOARD, buildCost, CARDS, type Deck, GO_CASH, JAIL, JAIL_FINE, landRent, LEVEL_NAMES, MAX_LEVEL, ROUNDS, SIZE, START_CASH, stationRent,
+  BOARD, buildCost, buybackCost, CARDS, type Deck, GO_CASH, JAIL, JAIL_FINE, landRent, LEVEL_NAMES, MAX_LEVEL, ROUNDS, SIZE, START_CASH, stationRent,
 } from "./typhu-board.ts";
 import { AWAY_MS, Countdown, type Factory, rankPoints, shuffle, TURN_MS } from "./types.ts";
 
@@ -27,7 +27,7 @@ export interface TyPhuView {
   /** Per square: building level 0..3. */
   level: number[];
   turn: string;
-  phase: "roll" | "buy" | "build";
+  phase: "roll" | "buy" | "build" | "buyback";
   /** The square and price the player in turn is deciding on. */
   offer: { sq: number; cost: number } | null;
   round: number;
@@ -198,12 +198,15 @@ export const createTyPhu: Factory = (seats, host) => {
         const rent = rentOf(sq);
         note(`${p.name} tới ${s.name}, trả ${ps[o].name} ${money(rent)} tiền thuê.`);
         pay(i, rent, o);
+        // Hotels and stations are safe; any other land can be bought off its owner, who has no say.
+        const cost = buybackCost(s.price, level[sq]);
+        if (!p.out && s.kind === "land" && level[sq] < MAX_LEVEL && p.cash >= cost) return ask("buyback", sq, cost);
       }
     }
     return false;
   }
 
-  function ask(what: "buy" | "build", sq: number, cost: number): true {
+  function ask(what: "buy" | "build" | "buyback", sq: number, cost: number): true {
     phase = what;
     offer = { sq, cost };
     arm();
@@ -287,6 +290,11 @@ export const createTyPhu: Factory = (seats, host) => {
       if (phase === "buy") {
         owner[sq] = i;
         note(`${p.name} mua ${BOARD[sq].name} giá ${money(cost)}.`);
+      } else if (phase === "buyback") {
+        const from = owner[sq];
+        ps[from].cash += cost;
+        owner[sq] = i;
+        note(`${p.name} mua lại ${BOARD[sq].name} của ${ps[from].name} giá ${money(cost)}.`);
       } else {
         level[sq]++;
         note(`${p.name} xây ${BOARD[sq].name} lên ${LEVEL_NAMES[level[sq]]}.`);
