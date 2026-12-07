@@ -1,4 +1,4 @@
-import type { CaNguaView } from "../../shared/protocol.ts";
+import type { CaNguaMove, CaNguaTarget, CaNguaView } from "../../shared/protocol.ts";
 import { AWAY_MS, Countdown, type Factory, rankPoints, TURN_MS } from "./types.ts";
 
 // A horse's position counts steps from its own start: -1 in the stable,
@@ -18,6 +18,23 @@ export function legalMoves(horses: number[][], colors: number[], me: number, die
     if (to !== HOME && mine.includes(to)) return [];
     return [h];
   });
+}
+
+export function legalTargets(horses: number[][], colors: number[], me: number, die: number): Record<number, CaNguaTarget> {
+  const out: Record<number, CaNguaTarget> = {};
+  for (const h of legalMoves(horses, colors, me, die)) {
+    const p = horses[me][h];
+    const to = p < 0 ? 0 : p + die;
+    let kick = false;
+    if (to <= 50) {
+      const cell = ringCell(colors[me], to);
+      kick = horses.some(
+        (hs, i) => i !== me && hs.some((q) => q >= 0 && q <= 50 && ringCell(colors[i], q) === cell),
+      );
+    }
+    out[h] = kick ? { to, kick: true } : { to };
+  }
+  return out;
 }
 
 /** Move the horse and send home any enemy horse it lands on. Returns the seats that were kicked. */
@@ -50,8 +67,11 @@ export const createCaNgua: Factory = (seats, host) => {
   let phase: "roll" | "move" = "roll";
   let die: number | null = null;
   let legal: number[] = [];
+  let targets: Record<number, CaNguaTarget> = {};
   let lastRoll: CaNguaView["lastRoll"] = null;
+  let lastMove: CaNguaMove | null = null;
   let rolls = 0;
+  let moves = 0;
   let result: ReturnType<typeof rankPoints> | undefined;
   const clock = new Countdown();
 
@@ -70,6 +90,7 @@ export const createCaNgua: Factory = (seats, host) => {
     phase = "roll";
     die = null;
     legal = [];
+    targets = {};
     arm();
   };
 
@@ -78,6 +99,7 @@ export const createCaNgua: Factory = (seats, host) => {
     lastRoll = { by: order[i], die: d, n: ++rolls };
     legal = legalMoves(horses, colors, i, d);
     if (legal.length === 0) return next(d === 6);
+    targets = legalTargets(horses, colors, i, d);
     die = d;
     phase = "move";
     arm();
@@ -86,8 +108,22 @@ export const createCaNgua: Factory = (seats, host) => {
   function move(i: number, h: number) {
     if (!legal.includes(h)) throw new Error("Con ngựa này không đi được.");
     const d = die!;
+    const from = horses[i][h];
+    const to = from < 0 ? 0 : from + d;
+    const kicked: { seat: number; h: number }[] = [];
+    if (to <= 50) {
+      const cell = ringCell(colors[i], to);
+      horses.forEach((hs, seat) => {
+        if (seat === i) return;
+        hs.forEach((q, k) => {
+          if (q >= 0 && q <= 50 && ringCell(colors[seat], q) === cell) kicked.push({ seat, h: k });
+        });
+      });
+    }
     for (const k of new Set(moveHorse(horses, colors, i, h, d))) host.say(`${seats[i].name} đá ngựa của ${seats[k].name} về chuồng!`);
-    if (horses[i].every((p) => p === HOME)) {
+    const won = horses[i].every((p) => p === HOME);
+    lastMove = { n: ++moves, seat: i, h, from, to, kicked, extraTurn: d === 6 && !won };
+    if (won) {
       const progress = (k: number) => horses[k].reduce((s, p) => s + p + 1, 0);
       const by = order.map((_, k) => k).sort((a, b) => progress(b) - progress(a));
       result = rankPoints(by.map((k) => order[k]));
@@ -103,7 +139,7 @@ export const createCaNgua: Factory = (seats, host) => {
 
   return {
     view(): CaNguaView {
-      return { order, colors, horses, turn: order[turn], phase, die, lastRoll, legal, left: clock.left(), result };
+      return { order, colors, horses, turn: order[turn], phase, die, lastRoll, legal, targets, lastMove, left: clock.left(), result };
     },
     act(pid, a) {
       const i = order.indexOf(pid);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOME, legalMoves, moveHorse, ringCell } from "../server/games/cangua.ts";
+import { HOME, legalMoves, legalTargets, moveHorse, ringCell } from "../server/games/cangua.ts";
 import { mask, sameWord } from "../server/games/draw.ts";
 import { makeBoard, place } from "../server/games/gianhdat.ts";
 import { WORDS } from "../server/games/words.ts";
@@ -24,6 +24,12 @@ describe("cá ngựa", () => {
     const h = [[23, -1, -1, -1], [0, 53, -1, -1]];
     expect(moveHorse(h, colors, 0, 0, 3)).toEqual([1]);
     expect(h).toEqual([[26, -1, -1, -1], [-1, 53, -1, -1]]);
+  });
+  it("computes destination targets and kick flags on the server", () => {
+    const h = [[-1, 23, 54, HOME], [0, 53, -1, -1]];
+    expect(legalTargets(h, colors, 0, 3)).toEqual({ 1: { to: 26, kick: true } });
+    expect(legalTargets(h, colors, 0, 1)).toEqual({ 0: { to: 0 }, 1: { to: 24 }, 2: { to: 55 } });
+    expect(legalTargets(h, colors, 0, 2)).toEqual({ 1: { to: 25 }, 2: { to: HOME } });
   });
 });
 
