@@ -9,6 +9,7 @@ import { NuoiThuIcon } from "./games/NuoiThu.tsx";
 import { DuaThuIcon } from "./games/DuaThu.tsx";
 import { PhaoIcon } from "./games/Phao.tsx";
 import { BomIcon } from "./games/Bom.tsx";
+import { BongIcon } from "./games/Bong.tsx";
 import { SanSapIcon } from "./games/SanSap.tsx";
 import { net, useNet } from "./net.ts";
 
@@ -111,6 +112,7 @@ export function GameIcon({ id }: { id: GameId }) {
         {id === "duathu" && <DuaThuIcon />}
         {id === "phao" && <PhaoIcon />}
         {id === "bom" && <BomIcon />}
+        {id === "bong" && <BongIcon />}
         {id === "sansap" && <SanSapIcon />}
       </svg>
     </div>
