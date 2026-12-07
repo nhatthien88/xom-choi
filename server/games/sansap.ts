@@ -21,7 +21,7 @@ import {
   TICK_MS,
   warnMs,
 } from "./sansap-sim.ts";
-import { Countdown, type Factory, type Game, type Host, rankPoints, type Seat, shuffle } from "./types.ts";
+import { Countdown, type Factory, type Game, type Host, type Seat, shuffle } from "./types.ts";
 
 export type SanSapPhase = "setup" | "count" | "run" | "score" | "over";
 
@@ -529,10 +529,14 @@ export class SanSapGame implements Game {
   }
 
   private end() {
-    const ids = this.standings().map((p) => p.id);
-    const notes: Record<string, string> = {};
-    for (const p of this.players) notes[p.id] = `${p.total} điểm${p.wins ? `, thắng ${p.wins} vòng` : ""}`;
-    this.result = rankPoints(ids, notes);
+    // Bằng nhau mọi tiêu chí thì cùng điểm (lấy mức cao nhất của nhóm).
+    const st = this.standings();
+    const key = (p: P) => `${p.total}/${p.wins}/${p.last ?? 0}`;
+    this.result = st.map((p, i) => {
+      let j = i;
+      while (j > 0 && key(st[j - 1]) === key(p)) j--;
+      return { id: p.id, points: st.length - 1 - j, note: `${p.total} điểm${p.wins ? `, thắng ${p.wins} vòng` : ""}` };
+    });
     this.phase = "over";
     this.host.emit(this.snap());
     this.stopLoop();

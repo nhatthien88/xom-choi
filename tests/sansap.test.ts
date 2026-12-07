@@ -306,6 +306,7 @@ describe("Sàn sập — vòng, điểm và xếp hạng", () => {
     expect(g.game.phase).toBe("over");
     expect(g.game.winner).toBeNull();
     expect(g.game.players.map((p) => p.last)).toEqual([0, 0]);
+    expect(g.result()!.map((r) => r.points)).toEqual([1, 1]);
   });
 });
 
