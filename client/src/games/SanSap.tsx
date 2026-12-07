@@ -478,6 +478,7 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
       cam.x += (tx - cam.x) * ease;
       cam.y += (ty - cam.y) * ease;
       cam.d += (fd - cam.d) * Math.min(1, ease * 2);
+      if (Math.abs(fd - cam.d) < 0.01) cam.d = fd;
       cam.sc += (tsc - cam.sc) * ease;
       const C = cam;
       /** Hệ số phóng của vật ở độ sâu `d` (tầng dưới nhỏ lại, tâm phóng là giữa màn). */
@@ -596,6 +597,7 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
             rebuilt = true;
           }
           ctx.globalAlpha = alpha;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           const w = (c.cv.width / c.res) * k;
           const h = (c.cv.height / c.res) * k;
           ctx.drawImage(c.cv, cw / 2 - C.x * k - w / 2, ch / 2 - C.y * k - h / 2, w, h);
