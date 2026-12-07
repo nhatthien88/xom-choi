@@ -9,6 +9,7 @@ import { SKIN_ART } from "./bom-art.ts";
 import { EXTRA_POSE, FX, THEME_ART } from "./sansap-art.ts";
 import { type Pose, SanSapNet, TileStore } from "./sansap-net.ts";
 import "./sansap.css";
+import { bgScale, img, renderDpr } from "./sprite.ts";
 
 export function SanSapIcon() {
   return (
@@ -26,16 +27,6 @@ const GAP = 96;
 const DARK = [0, 0.22, 0.4];
 const CRUMBLE_MS = 520;
 
-const imgs = new Map<string, HTMLImageElement>();
-function img(src: string): HTMLImageElement | null {
-  let i = imgs.get(src);
-  if (!i) {
-    i = new Image();
-    i.src = src;
-    imgs.set(src, i);
-  }
-  return i.complete && i.naturalWidth > 0 ? i : null;
-}
 
 /** Ảnh ô đã phủ tối theo tầng, vẽ sẵn ở độ phân giải gấp đôi cho nét. */
 const tinted = new Map<string, HTMLCanvasElement>();
@@ -358,7 +349,7 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
       const snap = n.latest();
       if (!snap) return;
       const ctx = cv.getContext("2d")!;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = renderDpr();
       const cw = cv.clientWidth;
       const ch = cv.clientHeight;
       if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) {
@@ -395,7 +386,7 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
 
       // Nền phủ kín khung.
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const bg = img(theme.bg);
+      const bg = img(theme.bg, bgScale(Math.max(cw / 1600, ch / 900) * dpr));
       if (bg) {
         const s = Math.max(cw / 1600, ch / 900);
         ctx.drawImage(bg, (cw - 1600 * s) / 2, (ch - 900 * s) / 2, 1600 * s, 900 * s);

@@ -22,6 +22,7 @@ import { type GameProps, Result, useSecondsLeft } from "../common.tsx";
 import { net } from "../net.ts";
 import { CHAR_ART, FX, MAP_ART } from "./phao-art.ts";
 import "./phao.css";
+import { bgScale, img, renderDpr, whenLoaded } from "./sprite.ts";
 
 export function PhaoIcon() {
   return (
@@ -33,18 +34,10 @@ export function PhaoIcon() {
   );
 }
 
-// Global image cache so SVG assets load once and stay warm across re-renders.
-const imgCache = new Map<string, HTMLImageElement>();
-function getImg(src: string, onLoad?: () => void): HTMLImageElement | null {
-  let img = imgCache.get(src);
-  if (!img) {
-    img = new Image();
-    img.src = src;
-    imgCache.set(src, img);
-  }
-  if (img.complete && img.naturalWidth > 0) return img;
-  if (onLoad) img.addEventListener("load", onLoad, { once: true });
-  return null;
+function getImg(src: string, onLoad?: () => void, scale?: number): HTMLCanvasElement | null {
+  const c = img(src, scale);
+  if (!c && onLoad) whenLoaded(src, onLoad);
+  return c;
 }
 
 function preloadAssets(mapId: MapId, onReady: () => void) {
@@ -514,7 +507,7 @@ function PhaoBattle({ view, room, me }: GameProps<PhaoView>) {
       tctx.putImageData(mask, 0, 0);
 
       // Composite tileable ground texture inside the mask
-      const groundImg = getImg(MAP_ART[mapId].ground);
+      const groundImg = getImg(MAP_ART[mapId].ground, undefined, 1);
       if (groundImg) {
         tctx.save();
         tctx.globalCompositeOperation = "source-in";
@@ -547,7 +540,7 @@ function PhaoBattle({ view, room, me }: GameProps<PhaoView>) {
         return;
       }
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = renderDpr();
       const cw = Math.max(1, Math.round(rect.width * dpr));
       const ch = Math.max(1, Math.round(rect.height * dpr));
       if (canvas.width !== cw || canvas.height !== ch) {
@@ -587,7 +580,7 @@ function PhaoBattle({ view, room, me }: GameProps<PhaoView>) {
       if (
         meta.mapId !== v.mapId ||
         meta.craterCount !== targetCraterCount ||
-        (!meta.patternReady && !!getImg(mapArt.ground))
+        (!meta.patternReady && !!getImg(mapArt.ground, undefined, 1))
       ) {
         rebuildTerrainCanvas(v.mapId, targetCraterCount);
       }
@@ -648,7 +641,7 @@ function PhaoBattle({ view, room, me }: GameProps<PhaoView>) {
       const camTop = cam.y - halfH + shakeY;
 
       // 1. Parallax Sky
-      const skyImg = getImg(mapArt.sky);
+      const skyImg = getImg(mapArt.sky, undefined, bgScale((Math.max(vw + 220, vw * 1.15) / 1600) * dpr));
       if (skyImg) {
         const skyOffX = -(camLeft * 0.12);
         ctx.drawImage(skyImg, skyOffX, 0, Math.max(vw + 220, vw * 1.15), vh);
@@ -658,7 +651,7 @@ function PhaoBattle({ view, room, me }: GameProps<PhaoView>) {
       }
 
       // 2. Parallax Far layer (horizontally seamless 1600×900)
-      const farImg = getImg(mapArt.far);
+      const farImg = getImg(mapArt.far, undefined, bgScale(zoom * dpr));
       if (farImg) {
         const farW = WORLD_W * zoom;
         const farH = WORLD_H * zoom;

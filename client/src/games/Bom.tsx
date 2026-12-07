@@ -6,6 +6,7 @@ import { net } from "../net.ts";
 import { FX, MAP_ART, SKIN_ART } from "./bom-art.ts";
 import { BomNet } from "./bom-net.ts";
 import "./bom.css";
+import { bgScale, img, renderDpr } from "./sprite.ts";
 
 export function BomIcon() {
   return (
@@ -17,16 +18,6 @@ export function BomIcon() {
   );
 }
 
-const imgs = new Map<string, HTMLImageElement>();
-function img(src: string): HTMLImageElement | null {
-  let i = imgs.get(src);
-  if (!i) {
-    i = new Image();
-    i.src = src;
-    imgs.set(src, i);
-  }
-  return i.complete && i.naturalWidth > 0 ? i : null;
-}
 
 function preload(map: BomView["map"]) {
   const a = MAP_ART[map];
@@ -344,7 +335,7 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
       const snap = n.latest();
       if (!snap) return;
       const ctx = cv.getContext("2d")!;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = renderDpr();
       const cw = cv.clientWidth;
       const ch = cv.clientHeight;
       if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) {
@@ -396,7 +387,7 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
       const toScreen = (x: number, y: number) => [cw / 2 + (x - cx) * scale, ch / 2 + (y - cy) * scale];
 
       // Nền.
-      const floor = img(art.floor);
+      const floor = img(art.floor, bgScale(scale * dpr));
       if (floor) ctx.drawImage(floor, 0, 0, WORLD_W, WORLD_H);
       else {
         ctx.fillStyle = "#f3e3c3";

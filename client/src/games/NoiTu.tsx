@@ -67,7 +67,7 @@ export function NoiTu({ view, room, me }: GameProps<NoiTuView>) {
             <b>{view.need}</b>
           </div>
           <div className={`noitu-time ${secs <= 5 ? "low" : ""}`} role="timer" aria-label={`Còn ${secs} giây`}>
-            <i key={`${view.turn} ${view.word}`} style={{ width: `${Math.min(100, (secs * 100_000) / view.total)}%` }} />
+            <i key={`${view.turn} ${view.word}`} style={{ transform: `scaleX(${Math.min(1, (secs * 1000) / view.total)})` }} />
           </div>
           {myTurn ? (
             <Entry need={view.need} />
