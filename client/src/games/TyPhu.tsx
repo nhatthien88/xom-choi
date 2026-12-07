@@ -265,7 +265,7 @@ function Deed({ view, room, sq, onClose }: { view: TyPhuView; room: Room; sq: nu
         )}
         {s.kind === "land" && !mono && <p className="muted">Có đủ các ô cùng màu thì tiền thuê gấp đôi.</p>}
         {s.kind === "go" && <p>Mỗi lần đi qua nhận {money(GO_CASH)}.</p>}
-        {s.kind === "jail" && <p>Đi ngang qua thì chỉ là thăm tù. Người bị giam phải đổ được đôi, nộp {money(JAIL_FINE)} hoặc dùng thẻ bảo lãnh.</p>}
+        {s.kind === "jail" && <p>Đi ngang qua thì chỉ là thăm tù. Người bị giam phải đổ được 6, nộp {money(JAIL_FINE)} hoặc dùng thẻ bảo lãnh.</p>}
         {s.kind === "gojail" && <p>Dừng ở đây là vào tù ngay, không qua Xuất phát.</p>}
         {s.kind === "rest" && <p>Ngồi uống nước, không mất gì.</p>}
         {s.kind === "card" && <p>Rút một thẻ {s.name} và làm theo.</p>}
@@ -325,7 +325,7 @@ function useWalk(view: TyPhuView): { shown: number[]; stepMs: number } {
       const route: Leg[] = [];
       const jailed = p.jail > 0 && p0.jail[i] === 0;
       if (dice.by === p.id && roll !== p0.roll) {
-        const sq = (p0.pos[i] + dice.a + dice.b) % SIZE;
+        const sq = (p0.pos[i] + dice.v) % SIZE;
         if (!jailed || BOARD[sq].kind === "gojail" || BOARD[sq].kind === "card") route.push({ to: sq, back: false });
       }
       const from = route.at(-1)?.to ?? shownRef.current[i];
@@ -514,11 +514,9 @@ export function TyPhu({ view, room, me }: GameProps<TyPhuView>) {
             <span className="pill">Vòng {view.round}/{view.rounds}</span>
             {view.dice ? (
               <div className="typhu-dice">
-                <Die v={view.dice.a} roll={view.dice.n} />
-                <Die v={view.dice.b} roll={view.dice.n} />
+                <Die v={view.dice.v} roll={view.dice.n} />
                 <span className="muted">
-                  {view.dice.by === me ? "Bạn" : nameOf(room, view.dice.by)} đổ <b>{view.dice.a + view.dice.b}</b>
-                  {view.dice.a === view.dice.b ? ", đôi!" : ""}
+                  {view.dice.by === me ? "Bạn" : nameOf(room, view.dice.by)} đổ <b>{view.dice.v}</b>
                 </span>
               </div>
             ) : (
@@ -534,7 +532,7 @@ export function TyPhu({ view, room, me }: GameProps<TyPhuView>) {
               {view.phase === "roll" && !cur.jail && <button className="btn primary" onClick={() => net.act({ k: "roll" })}>Đổ xúc xắc</button>}
               {view.phase === "roll" && cur.jail > 0 && (
                 <>
-                  <button className="btn primary small" onClick={() => net.act({ k: "roll" })}>Đổ tìm đôi ({cur.jail}/3)</button>
+                  <button className="btn primary small" onClick={() => net.act({ k: "roll" })}>Đổ tìm 6 ({cur.jail}/3)</button>
                   <button className="btn small" disabled={cur.cash < JAIL_FINE} onClick={() => net.act({ k: "pay" })}>Nộp {money(JAIL_FINE)}</button>
                   {cur.pass > 0 && <button className="btn small" onClick={() => net.act({ k: "pass" })}>Dùng thẻ bảo lãnh</button>}
                 </>
@@ -584,7 +582,7 @@ export function TyPhu({ view, room, me }: GameProps<TyPhuView>) {
         })}
       </div>
       <p className="muted center">
-        Dừng ở ô chưa có chủ thì được mua, dừng ở đất của mình thì được xây thêm, dừng ở đất người khác thì trả tiền thuê. Thiếu tiền thì nhà đất bị bán nửa giá, vẫn thiếu là phá sản. Hết {view.rounds} vòng, ai nhiều tài sản nhất thì thắng. Chạm vào một ô để xem giá.
+        Mỗi lượt đổ một xúc xắc. Dừng ở ô chưa có chủ thì được mua, dừng ở đất của mình thì được xây thêm, dừng ở đất người khác thì trả tiền thuê. Thiếu tiền thì nhà đất bị bán nửa giá, vẫn thiếu là phá sản. Ở tù thì đổ được 6, nộp phạt hoặc dùng thẻ bảo lãnh để ra, quá ba lượt thì tự nộp phạt mà ra. Hết {view.rounds} vòng, ai nhiều tài sản nhất thì thắng. Chạm vào một ô để xem giá.
       </p>
     </div>
   );
