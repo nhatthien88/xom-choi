@@ -332,6 +332,14 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
     netRef.current!.want = { dx: 0, dy: 0 };
   };
 
+  // Joystick bị gỡ khi đang kéo (bị loại, hết trận) thì nhả luôn, không giữ hướng cũ.
+  const stickShown = touch && meAlive && view.phase !== "over";
+  useEffect(() => {
+    if (stickShown || !stick.current) return;
+    stick.current = null;
+    netRef.current!.want = { dx: 0, dy: 0 };
+  }, [stickShown]);
+
   // Vòng vẽ.
   useEffect(() => {
     let raf = 0;
@@ -616,7 +624,7 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
       </div>
       <div className="bom-stage">
         <canvas ref={canvasRef} className="bom-canvas" />
-        {touch && meAlive && view.phase !== "over" && (
+        {stickShown && (
           <>
             <div className="bom-stick-zone" onPointerDown={onStickDown} onPointerMove={onStickMove} onPointerUp={onStickUp} onPointerCancel={onStickUp}>
               <div className="bom-stick" ref={baseRef}>
@@ -630,6 +638,10 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
               onPointerDown={(e) => {
                 e.preventDefault();
                 netRef.current!.jumpWant = true;
+              }}
+              onClick={(e) => {
+                // Bấm bằng bàn phím (Enter/Space khi nút đang được chọn).
+                if (e.detail === 0) netRef.current!.jumpWant = true;
               }}
             >
               Nhảy
