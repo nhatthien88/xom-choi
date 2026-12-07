@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs>
+  <linearGradient id="rg" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#ff5a67"/><stop offset="100%" stop-color="#c41e32"/>
+  </linearGradient>
+</defs>
+<g stroke="#1f1a2e" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M32 5L54 13V31C54 45 43 54.5 32 59C21 54.5 10 45 10 31V13Z" fill="#ffd43b"/>
+  <path d="M32 9.5L49.5 16V30.5C49.5 42 40.8 49.8 32 53.8C23.2 49.8 14.5 42 14.5 30.5V16Z" fill="url(#rg)" stroke-width="2"/>
+  <path d="M16 17H48V24H16Z" fill="#9c1426" stroke="none" opacity=".4"/>
+  <path d="M32 16L35.4 23.6L43.6 24.4L37.4 29.8L39.2 37.8L32 33.6L24.8 37.8L26.6 29.8L20.4 24.4L28.6 23.6Z" fill="#ffd43b" stroke-width="2"/>
+  <circle cx="32" cy="45" r="5.5" fill="#ffffff" stroke-width="1.8"/>
+  <polygon points="32,42 34.4,43.8 33.5,46.6 30.5,46.6 29.6,43.8" fill="#1f1a2e" stroke="none"/>
+  <ellipse cx="24" cy="18" rx="6" ry="2.5" fill="#fff" stroke="none" opacity=".32" transform="rotate(-18 24 18)"/>
+</g></svg>
