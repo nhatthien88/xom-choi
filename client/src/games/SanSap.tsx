@@ -9,7 +9,7 @@ import { SKIN_ART } from "./bom-art.ts";
 import { EXTRA_POSE, FX, THEME_ART } from "./sansap-art.ts";
 import { type Pose, SanSapNet, TileStore } from "./sansap-net.ts";
 import "./sansap.css";
-import { bgScale, img, renderDpr } from "./sprite.ts";
+import { img, renderDpr } from "./sprite.ts";
 
 export function SanSapIcon() {
   return (
@@ -23,8 +23,8 @@ export function SanSapIcon() {
 
 /** Nhìn từ trên xuống. Tầng dưới vẽ nhỏ lại theo PAR mỗi tầng (parallax) và tối dần, thấy qua các lỗ. */
 const PAR = 0.8;
-/** Độ phủ tối thêm cho mỗi tầng nằm dưới. */
-const DIM = 0.42;
+/** Độ tối trộn sẵn vào màu ô của tầng nằm dưới 1, 2 tầng (vẽ vào cache, không phủ cả màn). */
+const DIM = [0, 0.38, 0.62];
 /** Nhân vật vẽ to hơn khung gốc 96×96 cho dễ nhìn. */
 const CHAR = 1.2;
 const CRUMBLE_MS = 380;
@@ -37,7 +37,7 @@ function shade(hex: string, t: number) {
   const m = t < 0 ? 0 : 255;
   const k = Math.abs(t);
   const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (m - v) * k));
-  return `rgb(${c[0]},${c[1]},${c[2]})`;
+  return `#${((1 << 24) | (c[0] << 16) | (c[1] << 8) | c[2]).toString(16).slice(1)}`;
 }
 
 function hexPath(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
@@ -69,7 +69,7 @@ function tileSprite(color: string, res: number) {
   const key = `${color}|${res}`;
   let cv = tileSprites.get(key);
   if (!cv) {
-    if (tileSprites.size > 40) tileSprites.clear();
+    if (tileSprites.size > 80) tileSprites.clear();
     const sz = Math.ceil(HEX_R * 2 * res) + 2;
     cv = document.createElement("canvas");
     cv.width = cv.height = sz;
@@ -122,6 +122,11 @@ function eraseTile(c: LayerCache, board: Board, i: number) {
   hexPath(ctx, t.x, t.y, HEX_R - 0.5);
   ctx.fill();
   ctx.restore();
+}
+
+/** Chỉ ghi DOM khi chữ đổi, tránh tính lại layout mỗi frame. */
+function setText(el: HTMLElement | null, t: string) {
+  if (el && el.textContent !== t) el.textContent = t;
 }
 
 function hexPoints(x: number, y: number, r: number) {
@@ -483,14 +488,14 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
         return k;
       };
 
-      // Nền (thấy qua lỗ ở tầng cuối), phủ tối cho ô nổi lên.
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Nền là CSS của canvas (trình duyệt tự ghép), mỗi frame chỉ cần xóa.
+      if (cv.dataset.bg !== theme.bg) {
+        cv.dataset.bg = theme.bg;
+        cv.style.background = `linear-gradient(rgba(14,10,32,.62), rgba(14,10,32,.62)), #1d1830 url("${theme.bg}") center / cover`;
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
-      const bgS = Math.max(cw / 1600, ch / 900);
-      const bg = img(theme.bg, bgScale(bgS * dpr));
-      if (bg) ctx.drawImage(bg, (cw - 1600 * bgS) / 2, (ch - 900 * bgS) / 2, 1600 * bgS, 900 * bgS);
-      ctx.fillStyle = bg ? "rgba(14,10,32,.62)" : "#1d1830";
-      ctx.fillRect(0, 0, cw, ch);
+      ctx.clearRect(0, 0, cv.width, cv.height);
 
       // Bụi khi nhảy và khi đáp đất.
       poses.forEach((p, i) => {
@@ -571,24 +576,25 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
         ctx.globalAlpha = 1;
       };
 
-      // Vẽ từ tầng sâu nhất còn thấy lên tới tầng đang đứng; tầng vừa rơi qua phóng to và mờ đi.
+      // Vẽ từ tầng sâu nhất còn thấy (2 tầng dưới) lên tới tầng đang đứng; tầng vừa rơi qua phóng to và mờ đi.
       const top = Math.max(0, Math.floor(C.d - 0.45));
-      const bottom = Math.min(NL - 1, Math.floor(C.d) + 3);
+      const bottom = Math.min(NL - 1, Math.floor(C.d) + 2);
+      // Cache dựng theo tầng camera sắp tới (không theo lúc đang chuyển), mỗi frame dựng lại tối đa một tầng để khỏi giật.
+      const goal = Math.round(fd);
+      let rebuilt = false;
       for (let L = NL; L >= top; L--) {
-        if (L <= bottom) {
-          const rel = L - C.d;
-          const alpha = rel < 0 ? Math.max(0, 1 + rel * 2.2) : 1;
-          if (L < bottom) {
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.fillStyle = `rgba(14,10,32,${DIM})`;
-            ctx.fillRect(0, 0, cw, ch);
-          }
+        const rel = L - C.d;
+        const alpha = rel < 0 ? Math.max(0, 1 + rel * 2.2) : 1;
+        if (L <= bottom && alpha > 0.02) {
           const board = boards[L];
-          const color = theme.floors[L % theme.floors.length];
+          const color = shade(theme.floors[L % theme.floors.length], -DIM[Math.max(0, Math.min(2, L - goal))]);
           const k = kAt(L);
-          const want = Math.pow(2, Math.round(Math.log2(k * dpr) * 4) / 4);
+          const want = Math.pow(2, Math.round(Math.log2(C.sc * Math.pow(PAR, L - goal) * dpr) * 4) / 4);
           let c = caches[L];
-          if (!c || c.ver !== store.ver || c.color !== color || c.want !== want) c = caches[L] = { ...buildLayer(c, board, store.st[L], color, want, store.ver), want };
+          if (!c || c.ver !== store.ver || ((c.color !== color || c.want !== want) && !rebuilt)) {
+            c = caches[L] = { ...buildLayer(c, board, store.st[L], color, want, store.ver), want };
+            rebuilt = true;
+          }
           ctx.globalAlpha = alpha;
           const w = (c.cv.width / c.res) * k;
           const h = (c.cv.height / c.res) * k;
@@ -677,19 +683,23 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
 
       // HUD không cần render lại React.
       const alive = v.players.filter((_, i) => (snap.p[i]?.[3] ?? 0) & F_ALIVE).length;
-      if (aliveRef.current) aliveRef.current.textContent = `${alive}/${v.players.length}`;
+      setText(aliveRef.current, `${alive}/${v.players.length}`);
       if (layerRef.current) {
         const d = my?.depth ?? (n.meIdx >= 0 ? snap.p[n.meIdx]?.[4] : undefined);
-        layerRef.current.textContent = d === undefined ? "Đang xem" : d >= NL ? "Đã rơi" : `Tầng ${Math.min(NL, Math.floor(d) + 1)}/${NL}`;
+        setText(layerRef.current, d === undefined ? "Đang xem" : d >= NL ? "Đã rơi" : `Tầng ${Math.min(NL, Math.floor(d) + 1)}/${NL}`);
       }
       if (clockRef.current) {
         const e = snap.ph === "run" ? Math.max(0, snap.e + Math.min(sinceSnap, 200)) : 0;
-        clockRef.current.textContent = snap.ph === "run" ? fmt(e) : "0:00";
-        clockRef.current.parentElement?.classList.toggle("fast", e >= FAST_AFTER_MS);
+        setText(clockRef.current, snap.ph === "run" ? fmt(e) : "0:00");
+        const fast = e >= FAST_AFTER_MS;
+        const box = clockRef.current.parentElement;
+        if (box && box.classList.contains("fast") !== fast) box.classList.toggle("fast", fast);
       }
       if (jumpRef.current && n.pred) {
-        jumpRef.current.style.setProperty("--cd", String(Math.max(0, n.pred.jumpCd) / JUMP_CD));
-        jumpRef.current.classList.toggle("ready", n.pred.jumpCd <= 0 && n.pred.jumpT <= 0);
+        const cd = (Math.round((Math.max(0, n.pred.jumpCd) / JUMP_CD) * 20) / 20).toString();
+        if (jumpRef.current.style.getPropertyValue("--cd") !== cd) jumpRef.current.style.setProperty("--cd", cd);
+        const ready = n.pred.jumpCd <= 0 && n.pred.jumpT <= 0;
+        if (jumpRef.current.classList.contains("ready") !== ready) jumpRef.current.classList.toggle("ready", ready);
       }
     };
     raf = requestAnimationFrame(draw);
