@@ -428,8 +428,11 @@ function PhaoBattle({ view, room, me }: GameProps<PhaoView>) {
 
   // Keyboard controls (Desktop convenience)
   useEffect(() => {
+    const isInteractiveEl = (el: Element | null) =>
+      !!el && /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(el.tagName);
     const onKeyDown = (e: KeyboardEvent) => {
-      if (document.activeElement?.tagName === "INPUT" || document.activeElement?.tagName === "TEXTAREA") return;
+      const active = document.activeElement;
+      if (active?.tagName === "INPUT" || active?.tagName === "TEXTAREA") return;
       if (!isMyTurn) return;
       if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
         e.preventDefault();
@@ -444,12 +447,13 @@ function PhaoBattle({ view, room, me }: GameProps<PhaoView>) {
         e.preventDefault();
         adjustAngle(-2);
       } else if (e.code === "Space" && !e.repeat) {
+        if (isInteractiveEl(active) || isInteractiveEl(e.target as Element | null)) return;
         e.preventDefault();
         startCharge();
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code === "Space") {
+      if (e.code === "Space" && chargingRef.current) {
         e.preventDefault();
         releaseFire();
       }
