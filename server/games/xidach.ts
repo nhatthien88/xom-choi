@@ -118,6 +118,8 @@ interface Hand {
   ready: boolean;
   stood: boolean;
   done: boolean;
+  /** Xì bàn or xì dách at the deal: the result is fixed against the dealer's first two cards, paid when the dealer flips. */
+  early: boolean;
   delta: number;
 }
 
@@ -133,6 +135,7 @@ export const createXiDach: Factory = (seats, host) => {
   let turn = -1;
   let hands: Hand[] = [];
   let deck: number[] = [];
+  let dealerTwo: number[] = [];
   let total = 0;
   let result: Ranked[] | undefined;
   const clock = new Countdown();
@@ -154,11 +157,11 @@ export const createXiDach: Factory = (seats, host) => {
     turn = -1;
     deck = shuffle([...Array(52).keys()], host.rng);
     for (const id of order) {
-      if (chips[id] > 0) continue;
-      chips[id] = AID_CHIPS;
+      if (chips[id] >= MIN_BET) continue;
+      chips[id] = Math.max(chips[id], AID_CHIPS);
       host.say(`${name(order.indexOf(id))} hết chip, được cả xóm góp cho ${AID_CHIPS}.`);
     }
-    hands = order.map(() => ({ cards: [], bet: 0, ready: false, stood: false, done: false, delta: 0 }));
+    hands = order.map(() => ({ cards: [], bet: 0, ready: false, stood: false, done: false, early: false, delta: 0 }));
     hands[dealer].ready = true;
     host.say(`Ván ${round}: ${name(dealer)} làm cái.`);
     armBet();
@@ -177,21 +180,31 @@ export const createXiDach: Factory = (seats, host) => {
     chips[order[dealer]] -= delta;
   }
 
+  const owedBy = (i: number) => settle(hands[i].cards, hands[i].early ? dealerTwo : hands[dealer].cards, hands[i].bet);
+
+  /** Collect from the losers first so the dealer can cover as much of the winnings as possible. */
+  function settleAll(list: number[]) {
+    const owed = list.map((i) => ({ i, d: owedBy(i) }));
+    for (const { i, d } of owed.sort((a, b) => a.d - b.d)) pay(i, d);
+  }
+
   function deal() {
     for (const i of players()) if (hands[i].bet < MIN_BET) hands[i].bet = MIN_BET;
     for (let k = 0; k < 2; k++) for (let j = 0; j < n; j++) hands[(dealer + 1 + j) % n].cards.push(draw());
-    const dk = kind(hands[dealer].cards);
+    dealerTwo = [...hands[dealer].cards];
+    const dk = kind(dealerTwo);
     if (dk === "xiban" || dk === "xidach") {
       // The dealer's special hand ends the round at once.
-      for (const i of players()) pay(i, settle(hands[i].cards, hands[dealer].cards, hands[i].bet));
+      settleAll(players());
       host.say(`${name(dealer)} có ${KIND_NAME[dk]}, nhà cái ăn ngay!`, "good");
       return show();
     }
     for (const i of players()) {
       const k = kind(hands[i].cards);
       if (k !== "xiban" && k !== "xidach") continue;
-      pay(i, settle(hands[i].cards, hands[dealer].cards, hands[i].bet));
-      host.say(`${name(i)} có ${KIND_NAME[k]}, thắng ngay!`, "good");
+      hands[i].early = true;
+      hands[i].stood = true;
+      host.say(`${name(i)} có ${KIND_NAME[k]}, thắng chắc!`, "good");
     }
     phase = "play";
     turn = dealer;
@@ -209,7 +222,7 @@ export const createXiDach: Factory = (seats, host) => {
   }
 
   function startDealer() {
-    if (players().every((i) => hands[i].done)) return show();
+    if (players().every((i) => hands[i].done || hands[i].early)) return revealAll();
     phase = "dealer";
     turn = dealer;
     after(host.online(order[dealer]) ? DEALER_MS : AWAY_MS, () => autoPlay(dealer));
@@ -231,15 +244,15 @@ export const createXiDach: Factory = (seats, host) => {
     if (h.cards.length >= MAX_CARDS) throw new Error("Đã đủ 5 lá, không rút thêm được.");
     if (points(h.cards) > 21) throw new Error("Bạn đã quắc rồi.");
     h.cards.push(draw());
-    if (i !== dealer && h.cards.length >= MAX_CARDS) stand(i);
-    else if (i === dealer && (h.cards.length >= MAX_CARDS || points(h.cards) > 21)) revealAll();
+    // A full hand or a bust ends the player's turn; a bust stays face down until the dealer flips it.
+    if (h.cards.length < MAX_CARDS && points(h.cards) <= 21) return;
+    if (i === dealer) return revealAll();
+    h.stood = true;
+    nextTurn();
   }
 
-  /** Paid at the deal because of their xì bàn or xì dách, not flipped by the dealer. */
-  const isEarly = (i: number) => {
-    const k = kind(hands[i].cards);
-    return k === "xiban" || k === "xidach";
-  };
+  /** Shown at the deal because of their xì bàn or xì dách, so flipping them does not count as a dealer flip. */
+  const isEarly = (i: number) => hands[i].early;
 
   function stand(i: number) {
     if (!canStand(hands[i].cards)) throw new Error(`Dưới ${STAND_AT} điểm là non, chưa được dằn.`);
@@ -250,16 +263,14 @@ export const createXiDach: Factory = (seats, host) => {
   function reveal(i: number) {
     if (!canStand(hands[dealer].cards)) throw new Error(`Nhà cái dưới ${STAND_AT} điểm, phải rút thêm mới được lật.`);
     if (i === dealer || !hands[i] || hands[i].done) return;
-    const d = settle(hands[i].cards, hands[dealer].cards, hands[i].bet);
-    pay(i, d);
+    pay(i, owedBy(i));
+    const d = hands[i].delta;
     host.say(`${name(dealer)} lật bài ${name(i)}: ${d > 0 ? `${name(i)} thắng ${d}` : d < 0 ? `nhà cái ăn ${-d}` : "hòa"}.`);
     if (players().every((p) => hands[p].done)) show();
   }
 
   function revealAll() {
-    // Collect from the losers first so the dealer can cover as much of the winnings as possible.
-    const owed = players().filter((i) => !hands[i].done).map((i) => ({ i, d: settle(hands[i].cards, hands[dealer].cards, hands[i].bet) }));
-    for (const { i, d } of owed.sort((a, b) => a.d - b.d)) pay(i, d);
+    settleAll(players().filter((i) => !hands[i].done));
     show();
   }
 
@@ -294,7 +305,7 @@ export const createXiDach: Factory = (seats, host) => {
         turn: turn >= 0 ? order[turn] : null,
         chips,
         seats: hands.map((h, i) => {
-          const visible = order[i] === pid || open || h.done || (i === dealer && dealerShown);
+          const visible = order[i] === pid || open || h.done || h.early || (i === dealer && dealerShown);
           const s: XiDachSeat = { id: order[i], cards: visible ? [...h.cards] : h.cards.map(() => null), bet: h.bet, ready: h.ready, stood: h.stood, done: h.done };
           if (visible && h.cards.length) {
             s.kind = kind(h.cards);

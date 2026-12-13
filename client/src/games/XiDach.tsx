@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { HandKind, XiDachSeat, XiDachView } from "../../../server/games/xidach.ts";
 import { COLORS, type GameProps, nameOf, Result, useSecondsLeft } from "../common.tsx";
 import { net } from "../net.ts";
@@ -40,8 +40,7 @@ type Anim = { anim: "deal" | "flip" | ""; delay: number };
 /** Remembers each card slot so only new cards deal in and face-down ones that turn up flip; the choice sticks across re-renders. */
 function useCardAnims(view: XiDachView) {
   const seen = useRef<{ round: number; slots: Map<string, Anim & { face: boolean }> }>({ round: -1, slots: new Map() });
-  if (seen.current.round !== view.round) seen.current = { round: view.round, slots: new Map() };
-  const slots = seen.current.slots;
+  const slots = new Map(seen.current.round === view.round ? seen.current.slots : []);
   const n = view.order.length;
   const dealerAt = view.order.indexOf(view.dealer);
   for (const s of view.seats) {
@@ -54,6 +53,9 @@ function useCardAnims(view: XiDachView) {
       else if (!was.face && face) slots.set(key, { face, anim: "flip", delay: 0 });
     });
   }
+  useLayoutEffect(() => {
+    seen.current = { round: view.round, slots };
+  });
   return slots as Map<string, Anim>;
 }
 
@@ -93,7 +95,7 @@ export function XiDach({ view, room, me }: GameProps<XiDachView>) {
   const canStand = myCards >= 5 || myPts >= 16;
   const dealerSeat = seatOf(view.dealer);
   const others = view.order.filter((id) => id !== view.dealer);
-  const color = (id: string) => COLORS[view.order.indexOf(id)];
+  const color = (id: string) => COLORS[view.order.indexOf(id) % COLORS.length];
   const open = view.phase === "show" || view.phase === "over";
 
   const status = (s: XiDachSeat) => {
@@ -188,7 +190,7 @@ export function XiDach({ view, room, me }: GameProps<XiDachView>) {
           {open && <span className="muted">{mySeat.delta ? (mySeat.delta > 0 ? `Bạn thắng ${mySeat.delta} chip` : `Bạn mất ${-mySeat.delta} chip`) : "Hòa vốn ván này"}</span>}
         </div>
       )}
-      <p className="muted center">Mỗi người 2 lá, rút tối đa 5. Dưới 16 là non, quá 21 là quắc. A tính 1/10/11 (2 lá), 1/10 (3 lá), 1 (4–5 lá). Xì bàn, xì dách thắng ngay; xì bàn, xì dách, ngũ linh ăn/đền gấp đôi. Cái đủ 16 điểm thì lật từng người hoặc lật hết.</p>
+      <p className="muted center">Mỗi người 2 lá, rút tối đa 5. Dưới 16 là non, quá 21 là quắc. A tính 1/10/11 (2 lá), 1/10 (3 lá), 1 (4–5 lá). Xì bàn, xì dách thắng chắc (lật khi cái lật); xì bàn, xì dách, ngũ linh ăn/đền gấp đôi. Cái đủ 16 điểm thì lật từng người hoặc lật hết.</p>
     </div>
   );
 }

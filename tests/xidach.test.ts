@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { C2S, RoomInfo, S2C } from "../shared/protocol.ts";
-import { BET_MS, compare, createXiDach, DEALER_MS, kind, PLAY_MS, points, settle, SHOW_MS, START_CHIPS, type XiDachView } from "../server/games/xidach.ts";
+import { AID_CHIPS, BET_MS, compare, createXiDach, DEALER_MS, kind, PLAY_MS, points, settle, SHOW_MS, START_CHIPS, type XiDachView } from "../server/games/xidach.ts";
 import type { Host } from "../server/games/types.ts";
 import { Lobby } from "../server/rooms.ts";
 
@@ -49,6 +49,30 @@ function table(n: number) {
   host.send({ t: "pick", game: "xidach" });
   host.send({ t: "start" });
   return { bots, host };
+}
+
+
+/** An rng that makes the deal hand out `top` first (in pop order), then the rest of the deck. */
+function rigged(top: number[]) {
+  const want = [...Array(52).keys()].filter((c) => !top.includes(c)).concat([...top].reverse());
+  const a = [...Array(52).keys()];
+  const rolls: number[] = [];
+  for (let i = 51; i > 0; i--) {
+    const j = a.indexOf(want[i]);
+    rolls.push((j + 0.5) / (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return () => rolls.shift() ?? 0.9999;
+}
+
+function rig(ids: string[], top: string) {
+  const host: Host = { update() {}, emit() {}, say() {}, online: () => true, finish() {}, rng: rigged(h(top)) };
+  const g = createXiDach(ids.map((id) => ({ id, name: id })), host);
+  const bet = (id: string, n: number) => {
+    g.act(id, { k: "bet", n });
+    g.act(id, { k: "ready" });
+  };
+  return { g, bet, v: (id = ids[0]) => g.view(id) as XiDachView };
 }
 
 beforeEach(() => void vi.useFakeTimers());
@@ -138,6 +162,58 @@ describe("xì dách game", () => {
     expect(Object.values(v().chips).reduce((s, c) => s + c, 0)).toBe(3 * START_CHIPS);
   });
 
+  it("ends a player's turn on a bust and keeps the cards face down", () => {
+    // Deal order b, c, a: b K Q, c 9 8, dealer 10 9; b then draws a 5.
+    const { g, bet, v } = rig(["a", "b", "c"], "Kc 9c 10c Qc 8c 9d 5c");
+    bet("b", 10);
+    bet("c", 10);
+    expect(v().turn).toBe("b");
+    g.act("b", { k: "hit" });
+    expect(v("b").seats[1]).toMatchObject({ kind: "quac", points: 25, stood: true });
+    expect(v()).toMatchObject({ phase: "play", turn: "c" });
+    expect(v("c").seats[1].cards).toEqual([null, null, null]);
+    g.act("c", { k: "stand" });
+    g.act("a", { k: "reveal", all: true });
+    expect(v().seats[1].delta).toBe(-10);
+  });
+
+  it("pays a xì bàn at the deal only when the dealer flips, losers first", () => {
+    // b xì bàn, c K 7, dealer K 9.
+    const { g, bet, v } = rig(["a", "b", "c"], "As Kc Kd Ah 7c 9d");
+    v().chips.a = 30;
+    bet("b", 20);
+    bet("c", 20);
+    expect(v("c").seats[1]).toMatchObject({ kind: "xiban", stood: true, done: false });
+    expect(v("c").seats[1].cards).toEqual(h("As Ah"));
+    expect(v()).toMatchObject({ phase: "play", turn: "c" });
+    g.act("c", { k: "stand" });
+    g.act("a", { k: "reveal", all: true });
+    expect(v().seats.map((s) => s.delta)).toEqual([-20, 40, -20]);
+    expect(v().chips).toMatchObject({ a: 10, b: 1040, c: 980 });
+  });
+
+  it("collects from losers first when the dealer has xì dách", () => {
+    // b xì bàn beats the dealer's xì dách, c K 7 loses double.
+    const { bet, v } = rig(["a", "b", "c"], "As Kc Ad Ah 7c Kd");
+    v().chips.a = 10;
+    bet("b", 20);
+    bet("c", 20);
+    expect(v().phase).toBe("show");
+    expect(v().seats.map((s) => s.delta)).toEqual([0, 40, -40]);
+    expect(v().chips.a).toBe(10);
+  });
+
+  it("tops up anyone below the minimum bet", () => {
+    const { g, bet, v } = rig(["a", "b"], "Kc Kd Qc Qd");
+    bet("b", 10);
+    g.act("b", { k: "stand" });
+    g.act("a", { k: "reveal", all: true });
+    v().chips.a = 5;
+    vi.advanceTimersByTime(SHOW_MS);
+    expect(v()).toMatchObject({ round: 2, phase: "bet" });
+    expect(v().chips.a).toBe(AID_CHIPS);
+  });
+
   it("hides face-down cards, rotates the dealer, keeps chips balanced and ends", () => {
     const { bots, host } = table(4);
     for (let round = 1; round <= 8; round++) {
@@ -153,6 +229,8 @@ describe("xì dách game", () => {
           for (const s of b.view.seats) {
             if (s.id === b.id || s.done) continue;
             if (s.id === dealer && b.view.seats.some((o) => o.done && o.id !== dealer && o.kind !== "xiban" && o.kind !== "xidach")) continue;
+            // Xì bàn / xì dách at the deal lie open for everyone.
+            if (s.kind === "xiban" || s.kind === "xidach") continue;
             expect(s.cards.every((c) => c === null)).toBe(true);
             expect(s.kind).toBeUndefined();
           }
