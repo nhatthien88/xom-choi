@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { GianEnd, GianView } from "../../../server/games/gian.ts";
 import { Avatar, COLORS, type GameProps, nameOf, useSecondsLeft } from "../common.tsx";
 import { net } from "../net.ts";
@@ -26,6 +26,9 @@ export function GianDiep({ view, room, me }: GameProps<GianView>) {
   const colorOf = (id: string) => COLORS[Math.max(0, room.players.findIndex((p) => p.id === id)) % COLORS.length];
   const spy = view.me?.spy === true;
   const closeGuess = () => (setGuessing(false), setPending(null));
+  useEffect(() => {
+    if (over) closeGuess();
+  }, [over]);
 
   if (view.phase === "setup") {
     const n = view.order.length;
