@@ -85,7 +85,7 @@ describe("public rooms", () => {
     // Two lists so far; count how many more pass before the limit.
     let n = 2;
     while (lobby.publicRooms("x")) n++;
-    expect(n).toBe(240);
+    expect(n).toBe(600);
     vi.advanceTimersByTime(1100);
     expect(lobby.publicRooms("y")).toEqual([]);
     expect(lobby.publicRooms("x")).toBeNull();
@@ -119,5 +119,27 @@ describe("public rooms", () => {
       expect(b.errors).toEqual([]);
     }
     expect(lobby.rooms.size).toBe(2);
+    for (let i = 10; i < 20; i++) new Bot(lobby, `P${i}`, `token-P${i}`, "addr").send({ t: "quick", name: `P${i}`, token: `token-P${i}`, game: "bong" });
+    const late = new Bot(lobby, "Late", "token-late", "addr");
+    late.send({ t: "quick", name: "Late", token: late.token, game: "bong" });
+    expect(late.errors).toEqual(["Bạn thử nhiều quá, chờ một phút rồi thử lại nhé."]);
+  });
+
+  it("counts away players, who may come back, against the game's limit", () => {
+    const lobby = new Lobby();
+    const a = host(lobby);
+    a.send({ t: "public", on: true });
+    a.send({ t: "pick", game: "tienlen" });
+    const bots = [1, 2, 3].map((i) => {
+      const b = new Bot(lobby, `P${i}`);
+      b.send({ t: "join", name: b.name, token: b.token, code: a.room.code });
+      return b;
+    });
+    bots[2].session.close();
+    expect(list(lobby)).toEqual([]);
+    const q = new Bot(lobby, "Quang");
+    q.send({ t: "quick", name: "Quang", token: q.token, game: "tienlen" });
+    expect(q.errors).toEqual([]);
+    expect(q.room.code).not.toBe(a.room.code);
   });
 });

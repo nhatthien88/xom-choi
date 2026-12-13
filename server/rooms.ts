@@ -35,8 +35,9 @@ const HISTORY = 50;
 const MAX_ROOMS = 2000;
 const CREATES_PER_MIN = 10;
 const MISSES_PER_MIN = 10;
-/** The home page asks every few seconds; a classroom behind one router stays well under this. */
-const LISTS_PER_MIN = 240;
+/** The home page asks every 5s: room for more open pages than sockets one address may hold (MAX_PER_ADDR). */
+const LISTS_PER_MIN = 600;
+const QUICKS_PER_MIN = 20;
 const LIST_CACHE_MS = 1000;
 const MAX_LISTED = 30;
 /** Addresses remembered for rate limits; beyond this the least recently seen are forgotten first. */
@@ -87,7 +88,8 @@ export class Room {
     if (!this.isPublic || this.locked || this.playing) return null;
     const host = this.find(this.hostId);
     if (!host?.conn || this.players.length >= MAX_ROOM) return null;
-    const n = this.players.filter((x) => x.conn).length;
+    // Away players keep their place and may come back, so they count too.
+    const n = this.players.length;
     const max = Math.min(MAX_ROOM, GAMES.find((g) => g.id === this.gameId)!.max);
     if (n >= max) return null;
     return { code: this.code, game: this.gameId, host: host.name, n, max };
@@ -440,6 +442,9 @@ export class Lobby {
           if (!name) return conn.send({ t: "err", msg: "Hãy nhập tên của bạn." });
           if (token.length < 8 || token.length > 64) return conn.send({ t: "err", msg: "Phiên không hợp lệ." });
           if (m.t === "quick") {
+            // Each search walks every room, so it is metered even when it ends in a join.
+            if (this.limited(`quick:${from}`, QUICKS_PER_MIN)) return conn.send({ t: "err", msg: "Bạn thử nhiều quá, chờ một phút rồi thử lại nhé." });
+            this.count(`quick:${from}`);
             const info = GAMES.find((g) => g.id === m.game && (this.opts.allGames || !g.hidden));
             if (!info) return conn.send({ t: "err", msg: "Không có trò này." });
             for (const l of this.waiting(info.id)) {
