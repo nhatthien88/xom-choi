@@ -429,11 +429,21 @@ export class VodaiGame implements Game {
   /** Người thắng ở lại, người thua xuống cuối hàng chờ, người đầu hàng chờ (đang online) lên đấu. */
   nextMatch() {
     const win = this.matchWin === -1 ? 0 : this.matchWin;
-    const stay = this.fighters[win];
-    const lose = this.fighters[win ? 0 : 1];
-    const next = this.queue.find((id) => this.host.online(id));
+    const online = (id: string) => this.host.online(id);
+    let stay = this.fighters[win];
+    let lose = this.fighters[win ? 0 : 1];
+    // Người thắng đã rời thì nhường chỗ cho người còn online (người thua, hoặc đầu hàng chờ).
+    if (!online(stay) && online(lose)) [stay, lose] = [lose, stay];
+    if (!online(stay)) {
+      const sub = this.queue.find(online);
+      if (sub) {
+        this.queue = [...this.queue.filter((id) => id !== sub), stay];
+        stay = sub;
+      }
+    }
+    const opp = this.queue.find(online) ?? (online(lose) ? lose : undefined);
     // Không còn ai để đấu thì chờ, tránh thắng xử thua liên tục người đã rời.
-    if (!next && !this.host.online(lose)) {
+    if (!opp || !online(stay)) {
       this.phaseEnd = this.now + 1000;
       if (!this.waiting) {
         this.waiting = true;
@@ -441,11 +451,9 @@ export class VodaiGame implements Game {
       }
       return;
     }
-    if (next) {
-      this.queue = [...this.queue.filter((id) => id !== next), lose];
-      // Người thắng giữ phía của mình trên sàn.
-      this.fighters = win === 0 ? [stay, next] : [next, stay];
-    }
+    if (opp !== lose) this.queue = [...this.queue.filter((id) => id !== opp), lose];
+    // Người ở lại giữ phía của mình trên sàn.
+    this.fighters = win === 0 ? [stay, opp] : [opp, stay];
     this.newMatch();
     this.host.update();
   }
