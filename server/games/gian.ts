@@ -120,7 +120,7 @@ export const createGian: Factory = (seats, host) => {
     for (const v of Object.values(final)) tally.set(v, (tally.get(v) ?? 0) + 1);
     const top = Math.max(0, ...tally.values());
     const leaders = [...tally].filter(([, c]) => c === top).map(([id]) => id);
-    if (leaders.length === 1 && passes(top, order.length - 1)) reveal(null, leaders[0]);
+    if (leaders.length === 1 && passes(top, order.length)) reveal(null, leaders[0]);
     else {
       host.say("Cả phòng không thống nhất được ai là gián điệp.");
       finish("spy", { k: "time" });
