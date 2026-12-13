@@ -4,6 +4,7 @@ import { type BongEvent, type BongView, F_ONLINE, F_SPRINT, GOAL_MS, GOAL_OPTS, 
 import { BALL_R, CENTER_R, CHARGE_MAX, CX, CY, FX0, FX1, FY0, FY1, GOAL_DEPTH, GOAL_Y0, GOAL_Y1, PITCH_IDS, type TeamId, WORLD_H, WORLD_W } from "../../../server/games/bong-sim.ts";
 import { type GameProps, nameOf, Result } from "../common.tsx";
 import { net } from "../net.ts";
+import { sfx } from "../sound.ts";
 import { SKIN_ART } from "./bom-art.ts";
 import { BALL, FX, PITCH_ART, PLAYER_ART, TEAM_ART } from "./bong-art.ts";
 import { BongNet, type Pose } from "./bong-net.ts";
@@ -289,11 +290,15 @@ function BongPlay({ view, room, me }: GameProps<BongView>) {
           // Người khác vừa sút: hồi sút bật lên.
           e.p.forEach((q, i) => {
             const prev = kcdRef.current[i] ?? 0;
-            if (i !== n.meIdx && q[9] > prev + 40) fxRef.current.push({ kind: "ring", x: e.b[0], y: e.b[1], at: now + 110, life: 380 });
+            if (i !== n.meIdx && q[9] > prev + 40) {
+              fxRef.current.push({ kind: "ring", x: e.b[0], y: e.b[1], at: now + 110, life: 380 });
+              sfx("kick");
+            }
             kcdRef.current[i] = q[9];
           });
           n.onSnap(e, now);
         } else if (e.k === "goal") {
+          sfx("goal");
           setGoal({ at: now, team: e.team, by: e.by, assist: e.assist, own: e.own, golden: e.golden });
           shakeRef.current = now;
           for (let i = 0; i < 70; i++) {
@@ -302,6 +307,7 @@ function BongPlay({ view, room, me }: GameProps<BongView>) {
             fxRef.current.push({ kind: "confetti", x: e.x, y: e.y, at: now, life: 1800 + Math.random() * 900, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, f: i % 4, r: Math.random() * 6, vr: (Math.random() - 0.5) * 12 });
           }
         } else if (e.k === "whistle") {
+          sfx("whistle");
           if (e.why === "golden") bannerRef.current = { text: "Bàn thắng vàng!", at: now };
           else if (e.why === "start") bannerRef.current = { text: "Đá!", at: now };
         }
@@ -477,6 +483,7 @@ function BongPlay({ view, room, me }: GameProps<BongView>) {
       // Sút của chính mình (đoán trước, thấy ngay).
       if (n.kicked && n.kicked.at > lastKick) {
         lastKick = n.kicked.at;
+        sfx("kick");
         fxRef.current.push({ kind: "ring", x: n.kicked.x, y: n.kicked.y, at: now, life: 380 });
       }
       // Vệt mờ khi bóng bay nhanh.

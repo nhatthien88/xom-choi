@@ -3,6 +3,7 @@ import { BOM_MAPS, footBottom, MAP_IDS, SKIN_IDS, type SkinId, WORLD_H, WORLD_W 
 import { type BomEvent, type BomView, F_ALIVE, F_DASH, F_MOVING, F_ONLINE } from "../../../server/games/bom.ts";
 import { type GameProps, Result, useSecondsLeft } from "../common.tsx";
 import { net } from "../net.ts";
+import { fuseTick, sfx } from "../sound.ts";
 import { FX, MAP_ART, SKIN_ART } from "./bom-art.ts";
 import { BomNet } from "./bom-net.ts";
 import "./bom.css";
@@ -194,6 +195,7 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
           n.onSnap(e, now);
           setHolder(e.h);
         } else if (e.k === "boom") {
+          sfx("boom");
           fxRef.current.push({ kind: "boom", x: e.x, y: e.y, at: now, life: 700 });
           for (let i = 0; i < 14; i++) {
             const a = (i / 14) * Math.PI * 2;
@@ -201,6 +203,7 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
           }
           shakeRef.current = now;
         } else if (e.k === "pass") {
+          sfx("pass");
           const i = viewRef.current.players.findIndex((p) => p.id === e.to);
           const p = i === n.meIdx ? n.myPose() : n.pose(i, now);
           if (p) fxRef.current.push({ kind: "ring", x: p.x, y: p.y - 50, at: now, life: 450 });
@@ -565,6 +568,7 @@ function BomPlay({ view, room, me }: GameProps<BomView>) {
         const left = snap.ph === "run" ? Math.max(0, snap.f - (now - n.latestAt())) : 0;
         fuseRef.current.textContent = snap.ph === "run" ? `${(left / 1000).toFixed(1)}s` : "–";
         fuseRef.current.classList.toggle("low", snap.ph === "run" && left < 3000);
+        if (snap.ph === "run") fuseTick(left, snap.fm);
       }
       if (dashRef.current && n.pred) {
         const cd = n.pred.dashCd;
