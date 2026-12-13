@@ -1290,5 +1290,157 @@
     }
    }
   }
+ },
+ "stages": {
+  "voduong": {
+   "name": "Võ đường hoàng hôn",
+   "size": [
+    1600,
+    900
+   ],
+   "groundY": 780,
+   "layers": [
+    {
+     "file": "stages/voduong/far.svg",
+     "parallax": 0.3,
+     "front": false
+    },
+    {
+     "file": "stages/voduong/mid.svg",
+     "parallax": 1,
+     "front": false
+    },
+    {
+     "file": "stages/voduong/near.svg",
+     "parallax": 1.15,
+     "front": true
+    }
+   ]
+  },
+  "rungtruc": {
+   "name": "Rừng trúc đêm trăng",
+   "size": [
+    1600,
+    900
+   ],
+   "groundY": 780,
+   "layers": [
+    {
+     "file": "stages/rungtruc/far.svg",
+     "parallax": 0.3,
+     "front": false
+    },
+    {
+     "file": "stages/rungtruc/mid.svg",
+     "parallax": 1,
+     "front": false
+    },
+    {
+     "file": "stages/rungtruc/near.svg",
+     "parallax": 1.15,
+     "front": true
+    }
+   ]
+  },
+  "benthuyen": {
+   "name": "Bến thuyền sương mù",
+   "size": [
+    1600,
+    900
+   ],
+   "groundY": 780,
+   "layers": [
+    {
+     "file": "stages/benthuyen/far.svg",
+     "parallax": 0.3,
+     "front": false
+    },
+    {
+     "file": "stages/benthuyen/mid.svg",
+     "parallax": 1,
+     "front": false
+    },
+    {
+     "file": "stages/benthuyen/near.svg",
+     "parallax": 1.15,
+     "front": true
+    }
+   ]
+  }
+ },
+ "fx": {
+  "hitspark": {
+   "frames": [
+    "fx/hitspark-0.svg",
+    "fx/hitspark-1.svg",
+    "fx/hitspark-2.svg"
+   ],
+   "size": [
+    160,
+    160
+   ],
+   "anchor": [
+    80,
+    80
+   ]
+  },
+  "block": {
+   "file": "fx/block.svg",
+   "size": [
+    160,
+    160
+   ],
+   "anchor": [
+    80,
+    80
+   ]
+  },
+  "dust": {
+   "frames": [
+    "fx/dust-0.svg",
+    "fx/dust-1.svg"
+   ],
+   "size": [
+    160,
+    70
+   ],
+   "anchor": [
+    80,
+    64
+   ]
+  },
+  "ko": {
+   "file": "fx/ko.svg",
+   "size": [
+    460,
+    250
+   ],
+   "anchor": [
+    230,
+    125
+   ]
+  },
+  "slash": {
+   "size": [
+    360,
+    360
+   ],
+   "anchor": [
+    180,
+    180
+   ],
+   "note": "Vệt chém hình cung tâm (180,180) bán kính 150, quét theo chiều kim đồng hồ từ -140° (đuôi mờ) tới 40° (đầu sáng). Xoay/lật theo hướng đòn; file theo màu nhân vật: characters.*.fx.slash."
+  },
+  "wave": {
+   "size": [
+    280,
+    200
+   ],
+   "anchor": [
+    210,
+    100
+   ],
+   "note": "Sóng năng lượng tuyệt chiêu bay về +x, đầu sóng ở (250,100). File theo màu nhân vật: characters.*.fx.wave."
+  }
  }
 }
