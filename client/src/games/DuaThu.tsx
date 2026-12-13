@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { DuaThuView, Racer } from "../../../server/games/duathu.ts";
 import { type GameProps, nameOf, useSecondsLeft } from "../common.tsx";
 import { net } from "../net.ts";
+import { soundOn } from "../sound.ts";
 import { ANIMAL_NAMES, COATS, Confetti, Critter, Flag, Heart, type Mood, Obstacle, Paw, RoadSign, Star } from "./DuaThuCritter.tsx";
 import "./duathu.css";
 
@@ -331,7 +332,7 @@ function Race({ view, room, me }: GameProps<DuaThuView>) {
         while (L.sched + 1 < beats.length && beats[L.sched + 1] - now < 150) {
           L.sched++;
           const ahead = beats[L.sched] - now;
-          if (L.sound && ahead > -30) blip(ctx.currentTime + Math.max(0, ahead) / 1000, hops.some((x) => x.i === L.sched) ? 523 : 880);
+          if (L.sound && soundOn() && ahead > -30) blip(ctx.currentTime + Math.max(0, ahead) / 1000, hops.some((x) => x.i === L.sched) ? 523 : 880);
         }
       }
     };

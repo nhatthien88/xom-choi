@@ -452,3 +452,155 @@ describe("Bắn pháo — điều kiện thắng đơn, đôi, 40 lượt & Lobb
     }
   });
 });
+
+describe("Bắn pháo — người máy", () => {
+  it("lets only the host add/remove bots in setup, caps seats and names bots by level", () => {
+    const g = makeGame(2, { autoBegin: false });
+    expect(() => g.game.act("p1", { k: "addBot", level: "hard" })).toThrow();
+    expect(() => g.game.act("p0", { k: "addBot", level: "boss" })).toThrow();
+    g.game.act("p0", { k: "addBot", level: "hard" });
+    g.game.act("p0", { k: "addBot", level: "hard" });
+    expect(() => g.game.act("p0", { k: "addBot", level: "easy" })).toThrow(/4 ghế/);
+    const bots = g.view().players.filter((p) => p.bot);
+    expect(bots.map((b) => b.name)).toEqual(["Máy (khó)", "Máy (khó) 2"]);
+    expect(bots.every((b) => b.bot === "hard" && b.charId && b.id.startsWith("bot:"))).toBe(true);
+
+    g.game.act("p0", { k: "mode", mode: "duo" });
+    g.game.act("p0", { k: "removeBot", id: bots[1].id });
+    expect(g.view().mode).toBe("solo");
+    expect(g.view().players).toHaveLength(3);
+    expect(() => g.game.act("p1", { k: "removeBot", id: bots[0].id })).toThrow();
+    expect(() => g.game.act("p0", { k: "removeBot", id: "p1" })).toThrow();
+  });
+
+  it("moves bots between teams when a person switches side, without chat spam", () => {
+    const g = makeGame(2, { autoBegin: false });
+    g.game.act("p0", { k: "addBot", level: "easy" });
+    g.game.act("p0", { k: "addBot", level: "normal" });
+    g.game.act("p0", { k: "removeBot", id: g.view().players[3].id });
+    g.game.act("p0", { k: "addBot", level: "normal" });
+    expect(g.said).toEqual([]);
+    g.game.act("p0", { k: "mode", mode: "duo" });
+    const teams = () => Object.fromEntries(g.view().players.map((p) => [p.id, p.team]));
+    expect(teams()).toMatchObject({ p0: "A", p1: "B" });
+    g.game.act("p1", { k: "team", team: "A" });
+    const t = teams();
+    expect(t.p0).toBe("A");
+    expect(t.p1).toBe("A");
+    expect(Object.values(t).filter((x) => x === "A")).toHaveLength(2);
+    expect(Object.values(t).filter((x) => x === "B")).toHaveLength(2);
+  });
+
+  it("needs 2 players to begin; alone the setup timeout brings in a bot", () => {
+    const g = makeGame(1, { autoBegin: false });
+    g.game.act("p0", { k: "char", charId: "phaothu" });
+    expect(() => g.game.act("p0", { k: "begin" })).toThrow(/thêm máy/);
+    vi.advanceTimersByTime(SETUP_MS + 10);
+    expect(g.view().phase).not.toBe("setup");
+    expect(g.view().players.filter((p) => p.bot)).toHaveLength(1);
+  });
+
+  it("bots fire on their own after 1–2 s and play a solo match to the end", () => {
+    const g = makeGame(1, { autoBegin: false, seed: 7 });
+    g.game.act("p0", { k: "map", map: "rungtre" });
+    g.game.act("p0", { k: "char", charId: "phaothu" });
+    g.game.act("p0", { k: "addBot", level: "hard" });
+    g.game.act("p0", { k: "addBot", level: "easy" });
+    g.game.act("p0", { k: "begin" });
+
+    let botShots = 0;
+    let lastSeq = 0;
+    for (let i = 0; i < 5000 && g.view().phase !== "over"; i++) {
+      const v = g.view();
+      if (v.phase === "turn" && v.turn === "p0") {
+        g.game.act("p0", { k: "pass" });
+        continue;
+      }
+      if (v.phase === "turn") {
+        // The loop steps 50 ms at a time, so the bot turn began at most 50 ms ago.
+        vi.advanceTimersByTime(900);
+        expect(g.view().turn).toBe(v.turn);
+        expect(g.view().phase).toBe("turn");
+        vi.advanceTimersByTime(1100);
+        const after = g.view();
+        expect(after.phase === "anim" || after.phase === "over" || after.turn !== v.turn).toBe(true);
+        if (after.shot && after.shot.seq !== lastSeq) {
+          lastSeq = after.shot.seq;
+          expect(after.shot.shooterId).toBe(v.turn);
+          botShots++;
+        }
+        continue;
+      }
+      vi.advanceTimersByTime(50);
+    }
+    expect(g.view().phase).toBe("over");
+    expect(botShots).toBeGreaterThan(3);
+    expect(g.result()).toHaveLength(3);
+  });
+
+  it("hard bots hit far more often than easy ones", () => {
+    const hitRate = (level: "easy" | "hard") => {
+      let hits = 0;
+      let shots = 0;
+      for (let seed = 1; seed <= 6; seed++) {
+        const g = makeGame(1, { autoBegin: false, seed });
+        g.game.act("p0", { k: "map", map: "rungtre" });
+        g.game.act("p0", { k: "char", charId: "phaothu" });
+        g.game.act("p0", { k: "addBot", level });
+        g.game.act("p0", { k: "begin" });
+        for (let i = 0; i < 40 && g.view().phase !== "over"; i++) {
+          const v = g.view();
+          if (v.phase === "turn" && v.turn === "p0") g.game.act("p0", { k: "pass" });
+          else if (v.phase === "turn") {
+            vi.advanceTimersByTime(2000);
+            const s = g.view().shot;
+            if (s && s.shooterId !== "p0") {
+              shots++;
+              if (s.damages.some((d) => d.targetId === "p0")) hits++;
+            }
+          } else vi.advanceTimersByTime(5000);
+        }
+      }
+      return hits / Math.max(1, shots);
+    };
+    expect(hitRate("hard")).toBeGreaterThan(hitRate("easy") + 0.15);
+  });
+
+  it("through Lobby: one person can start, bots stay out of the room list and come back next round", () => {
+    const lobby = new Lobby();
+    let room: RoomInfo | null = null;
+    let view: PhaoView | null = null;
+    const errs: string[] = [];
+    const s = lobby.connect({
+      send(m: S2C) {
+        if (m.t === "room") room = m.room;
+        if (m.t === "state" && m.game === "phao") view = m.view;
+        if (m.t === "err") errs.push(m.msg);
+      },
+      close() {},
+    });
+    s.message({ t: "create", name: "An", token: "token-solo-000000" });
+    s.message({ t: "start" });
+    expect(errs.at(-1)).toMatch(/ít nhất 2/);
+    s.message({ t: "pick", game: "phao" });
+    s.message({ t: "start" });
+    expect(view!.phase).toBe("setup");
+    s.message({ t: "act", a: { k: "addBot", level: "normal" } });
+    s.message({ t: "act", a: { k: "char", charId: "phaothu" } });
+    s.message({ t: "act", a: { k: "begin" } });
+    expect(room!.players).toHaveLength(1);
+    expect(view!.players).toHaveLength(2);
+
+    for (let i = 0; i < 200 && room!.playing; i++) {
+      if (view!.phase === "turn" && view!.turn === room!.you) s.message({ t: "act", a: { k: "pass" } });
+      else vi.advanceTimersByTime(2500);
+    }
+    expect(room!.playing).toBe(false);
+    expect(view!.result![0].id.startsWith("bot:")).toBe(true);
+    expect(room!.players.map((p) => p.score)).toEqual([0]);
+
+    s.message({ t: "start" });
+    expect(view!.phase).toBe("setup");
+    expect(view!.players.filter((p) => p.bot).map((p) => p.name)).toEqual(["Máy (thường)"]);
+  });
+});

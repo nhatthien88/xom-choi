@@ -71,6 +71,36 @@ input:focus { box-shadow: 0 0 0 3px var(--yellow); }
 .g-vechung .icon { background: #ffe3f1; } .g-nuoithu .icon { background: #d8f3dc; } .g-duathu .icon { background: #fff0b8; } .g-phao .icon { background: #ffd6cc; } .g-bom .icon { background: #ffd8a8; }
 .g-bong .icon { background: #c3fae8; }
 .g-sansap .icon { background: #d0ebff; }
+input.need { box-shadow: 0 0 0 3px var(--red); }
+
+.open-rooms, .catalog { display: grid; gap: 14px; }
+.open-rooms h2 { font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+.open-rooms .live { width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 #17a67380; animation: live 1.8s infinite; }
+@keyframes live { 70% { box-shadow: 0 0 0 8px #17a67300; } 100% { box-shadow: 0 0 0 0 #17a67300; } }
+.open-rooms ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.open-rooms li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.open-rooms .icon { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 12px; border: 2.5px solid var(--line); background: var(--yellow); }
+.open-rooms .icon svg { width: 26px; height: 26px; }
+.open-rooms .info { display: grid; min-width: 0; flex: 1; }
+.open-rooms .info span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open-rooms .seats { font-weight: 800; background: var(--yellow); border: 2px solid var(--line); border-radius: 9px; padding: 0 8px; }
+.open-rooms .empty { background: var(--paper); border: 2.5px dashed var(--line); border-radius: var(--radius); padding: 14px 16px; }
+.filters { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 6px; }
+.filters button { flex: none; border: 2.5px solid var(--line); background: var(--paper); border-radius: 99px; padding: 6px 14px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 0 var(--line); }
+.filters button.on { background: var(--ink); color: #fff; }
+.games { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.gcard { padding: 0; overflow: hidden; gap: 0; transition: transform .12s; }
+.gcard:hover { transform: translateY(-3px); }
+.gcard .art { height: 110px; display: grid; place-items: center; border-bottom: 2.5px solid var(--line); }
+.gcard .art > svg { width: 100%; height: 100%; }
+.gcard .art .icon { background: #fff; }
+.gcard .body { padding: 14px 16px 16px; display: grid; gap: 6px; align-content: start; height: 100%; grid-template-rows: auto auto 1fr auto; }
+.gcard .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.gcard .waiting { font-size: 12px; font-weight: 700; color: #fff; background: var(--green); border-radius: 99px; padding: 1px 8px; }
+.gcard .quick { justify-self: start; margin-top: 6px; background: var(--yellow); }
+.pubtoggle.on { background: var(--green); color: #fff; }
+.g-gian .icon { background: #e3dcff; }
+.g-xidach .icon { background: #c8f0d8; }
 
 /* Room */
 .room { height: 100%; display: flex; flex-direction: column; }
@@ -91,6 +121,9 @@ input:focus { box-shadow: 0 0 0 3px var(--yellow); }
 .players .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .players .name i { font-weight: 500; color: var(--muted); font-style: normal; }
 .players .score { margin-left: auto; font-weight: 800; background: var(--yellow); border: 2px solid var(--line); border-radius: 9px; padding: 0 8px; min-width: 30px; text-align: center; }
+.soundctl { display: inline-flex; align-items: center; gap: 4px; }
+.soundctl .btn { display: inline-flex; align-items: center; padding: 5px 8px; }
+.soundctl input[type="range"] { width: 70px; accent-color: var(--red); }
 .codechip .lock { vertical-align: -2px; margin-right: 4px; }
 .players .kick { flex: none; width: 24px; height: 24px; padding: 0; border: 2px solid var(--line); border-radius: 50%; background: var(--paper); color: var(--red); font: inherit; font-size: 12px; font-weight: 800; line-height: 1; cursor: pointer; }
 .players .kick:hover { background: var(--red); color: #fff; }
@@ -191,6 +224,16 @@ input:focus { box-shadow: 0 0 0 3px var(--yellow); }
 .lastdot { fill: #fff; stroke: var(--line); stroke-width: 2; pointer-events: none; }
 @keyframes flip { 0% { opacity: .2; } 100% { opacity: 1; } }
 
+@media (max-width: 520px) {
+  .home { padding: 22px 12px 48px; gap: 22px; }
+  .games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .gcard .art { height: 78px; }
+  .gcard .body { padding: 10px 12px 12px; }
+  .gcard h3 { font-size: 17px; }
+  .gcard p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; }
+  .gcard .quick { justify-self: stretch; padding: 7px 8px; }
+  .open-rooms ul { grid-template-columns: 1fr; }
+}
 @media (max-width: 820px) {
   .layout { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) min(max(32vh, 190px), 50vh); }
   .side { border-left: 0; border-top: 2.5px solid var(--line); }
@@ -205,6 +248,7 @@ input:focus { box-shadow: 0 0 0 3px var(--yellow); }
   .chat-toggle.fab .unread { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; line-height: 18px; text-align: center; background: #fff; color: var(--red); font-weight: 800; font-size: 12px; border: 2px solid var(--line); border-radius: 99px; padding: 0 4px; }
   .stage { padding: 10px; }
   .codechip em { display: none; }
+  .soundctl input[type="range"] { width: 48px; }
   .pcard { width: 44px; height: 64px; font-size: 16px; }
   .hand .pcard { margin-left: -20px; }
 }

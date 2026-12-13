@@ -238,6 +238,20 @@ describe("whole games", () => {
   });
 });
 
+describe("room: Võ đài", () => {
+  it("dừng ván từ thanh trên vẫn cộng điểm trận đã thắng", () => {
+    const { bots, host } = table(3, "vodai");
+    vi.advanceTimersByTime(25_000);
+    expect(host.view.phase).not.toBe("pick");
+    bots[1].session.close();
+    vi.advanceTimersByTime(12_000);
+    expect(host.view.players.find((p: any) => p.id === host.id).wins).toBe(1);
+    host.send({ t: "end" });
+    expect(host.room.playing).toBe(false);
+    expect(host.room.players.find((p) => p.id === host.id)!.score).toBe(1);
+  });
+});
+
 describe("room edge cases", () => {
   const join = (lobby: Lobby, name: string, code: string, token?: string) => {
     const b = new Bot(lobby, name, token);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { GAMES, type GameId, ROOM_CODE_LEN, type RoomInfo, VISIBLE_GAMES } from "../../shared/protocol.ts";
+import { GAMES, type GameId, type RoomInfo, VISIBLE_GAMES } from "../../shared/protocol.ts";
 import { Avatar, COLORS, GameIcon, type GameProps } from "./common.tsx";
 import { CaNgua } from "./games/CaNgua.tsx";
 import { Draw } from "./games/Draw.tsx";
@@ -16,9 +16,14 @@ import { Phao } from "./games/Phao.tsx";
 import { Bom } from "./games/Bom.tsx";
 import { Bong } from "./games/Bong.tsx";
 import { SanSap } from "./games/SanSap.tsx";
+import { Home } from "./Home.tsx";
+import { GianDiep } from "./games/GianDiep.tsx";
+import { XiDach } from "./games/XiDach.tsx";
+import { Vodai } from "./games/Vodai.tsx";
 import { net, useNet } from "./net.ts";
+import { cancelSfx, sfx, sound, useSound } from "./sound.ts";
 
-const BOARDS: Record<GameId, React.ComponentType<GameProps<any>>> = { draw: Draw, tienlen: TienLen, cangua: CaNgua, gianhdat: GianhDat, typhu: TyPhu, masoi: MaSoi, baucua: BauCua, noitu: NoiTu, vechung: VeChung, nuoithu: NuoiThu, duathu: DuaThu, phao: Phao, bom: Bom, bong: Bong, sansap: SanSap };
+const BOARDS: Record<GameId, React.ComponentType<GameProps<any>>> = { draw: Draw, tienlen: TienLen, cangua: CaNgua, gianhdat: GianhDat, typhu: TyPhu, masoi: MaSoi, baucua: BauCua, noitu: NoiTu, vechung: VeChung, nuoithu: NuoiThu, duathu: DuaThu, phao: Phao, bom: Bom, bong: Bong, sansap: SanSap, gian: GianDiep, xidach: XiDach, vodai: Vodai };
 
 export function App() {
   const s = useNet();
@@ -34,62 +39,6 @@ export function App() {
   );
 }
 
-function Home({ busy }: { busy: boolean }) {
-  const [name, setName] = useState(net.savedName());
-  const [code, setCode] = useState(net.urlRoom().code);
-  const invited = !!net.urlRoom().code;
-  const ok = name.trim().length > 0;
-  return (
-    <main className="home">
-      <header className="hero">
-        <div className="logo">Xóm<span>Chơi</span></div>
-        <h1>Rủ cả hội vào chơi</h1>
-        <p>Tạo phòng, gửi mã cho bạn bè, vừa chơi vừa chat. Không cần tài khoản.</p>
-      </header>
-
-      <section className="card enter">
-        <label>
-          Tên của bạn
-          <input value={name} maxLength={16} placeholder="Ví dụ: Tí" onChange={(e) => setName(e.target.value)} autoFocus />
-        </label>
-        {invited ? (
-          <button className="btn primary big" disabled={!ok || busy} onClick={() => net.enter(name.trim(), code)}>
-            Vào phòng {code}
-          </button>
-        ) : (
-          <>
-            <button className="btn primary big" disabled={!ok || busy} onClick={() => net.enter(name.trim(), null)}>
-              Tạo phòng mới
-            </button>
-            <div className="or">hoặc vào phòng của bạn bè</div>
-            <form
-              className="row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (ok && code.length === ROOM_CODE_LEN) net.enter(name.trim(), code);
-              }}
-            >
-              <input className="code" value={code} maxLength={ROOM_CODE_LEN} placeholder="MÃ PHÒNG" onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
-              <button className="btn" disabled={!ok || code.length !== ROOM_CODE_LEN || busy}>Vào</button>
-            </form>
-          </>
-        )}
-      </section>
-
-      <section className="games">
-        {VISIBLE_GAMES.map((g) => (
-          <article key={g.id} className={`card game g-${g.id}`}>
-            <GameIcon id={g.id} />
-            <h3>{g.name}</h3>
-            <span className="count">{g.min}–{g.max} người</span>
-            <p>{g.desc}</p>
-          </article>
-        ))}
-      </section>
-    </main>
-  );
-}
-
 const LANDSCAPE_GAMES = new Set<GameId>(["phao", "bom", "bong", "sansap"]);
 
 function isCompactViewport() {
@@ -102,6 +51,7 @@ function RoomScreen() {
   const me = room.you;
   const Board = s.game && s.view ? BOARDS[s.game] : null;
   const [copied, setCopied] = useState(false);
+  useRoomSounds();
   // Trò chơi màn ngang trên điện thoại: chat mặc định thu gọn, người chơi tự mở thì giữ mở.
   const landscape = !!s.game && LANDSCAPE_GAMES.has(s.game);
   const chatToggled = useRef(false);
@@ -156,9 +106,20 @@ function RoomScreen() {
             {room.locked ? "Mở khóa" : "Khóa phòng"}
           </button>
         )}
+        {room.host === me && (
+          <button
+            className={`btn small ghost pubtoggle ${room.public ? "on" : ""}`}
+            aria-pressed={room.public}
+            onClick={() => net.send({ t: "public", on: !room.public })}
+            title={room.public ? "Đang hiện ở trang chủ cho người lạ vào" : "Hiện phòng ở trang chủ cho người lạ vào"}
+          >
+            {room.public ? "Đang công khai" : "Công khai phòng"}
+          </button>
+        )}
         {room.host === me && room.playing && (
           <button className="btn small" onClick={() => confirm("Dừng ván đang chơi?") && net.send({ t: "end" })}>Dừng ván</button>
         )}
+        <SoundButton />
         <button className="btn small ghost" onClick={() => net.leave()}>Rời phòng</button>
       </header>
       {s.status !== "open" && <div className="banner">Mất kết nối, đang nối lại…</div>}
@@ -176,11 +137,77 @@ function RoomScreen() {
   );
 }
 
+/** Âm chung cho mọi trò: đếm ngược bắt đầu ván, thắng/thua, tin nhắn mới khi tab không focus. */
+function useRoomSounds() {
+  const { view, game, chat, room } = useNet();
+  const phase: string | undefined = view?.phase;
+  const counting = phase === "count";
+  useEffect(() => {
+    if (!counting) return;
+    const left = typeof view?.left === "number" && view.left > 0 ? view.left : (view?.snap?.c ?? 3000);
+    const end = Date.now() + left;
+    let shown = -1;
+    const beat = () => {
+      const secs = Math.ceil((end - Date.now()) / 1000);
+      if (secs > 0 && secs !== shown) {
+        shown = secs;
+        sfx("count");
+      }
+    };
+    beat();
+    const h = setInterval(beat, 100);
+    return () => clearInterval(h);
+  }, [counting]);
+  const prevPhase = useRef(phase);
+  useEffect(() => {
+    if (prevPhase.current === "count" && phase && phase !== "count" && phase !== "over" && game !== "bong") sfx("go");
+    prevPhase.current = phase;
+  }, [phase]);
+
+  const result: { id: string; points: number }[] | undefined = view?.result;
+  const hasResult = !!result?.length;
+  useEffect(() => {
+    if (!hasResult || !room || !result) return;
+    const mine = result.find((r) => r.id === room.you);
+    if (!mine) return;
+    const best = Math.max(...result.map((r) => r.points));
+    sfx(mine.points >= best ? "win" : "lose");
+  }, [hasResult]);
+
+  // Tin mới từ gói "chat" được nối vào cuối mảng cũ (tin cuối trước đó vẫn là cùng object);
+  // gói "history" (lúc vào phòng / nối lại) thay cả mảng nên không kêu.
+  const last = chat.at(-1);
+  const prevLast = useRef(last);
+  useEffect(() => {
+    const appended = !!prevLast.current && chat.at(-2) === prevLast.current;
+    prevLast.current = last;
+    if (appended && last && last.kind === "user" && last.from !== room?.you && !document.hasFocus()) sfx("chat");
+  }, [last]);
+
+  useEffect(() => () => cancelSfx(), []);
+}
+
+function SoundButton() {
+  const { on, vol } = useSound();
+  return (
+    <span className="soundctl">
+      <button className="btn small ghost" onClick={sound.toggle} aria-pressed={on} title={on ? "Tắt âm thanh" : "Bật âm thanh"} aria-label={on ? "Tắt âm thanh" : "Bật âm thanh"}>
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+          {on ? <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /> : <path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />}
+        </svg>
+      </button>
+      {on && <input type="range" min={0} max={1} step={0.1} value={vol} aria-label="Âm lượng" onChange={(e) => sound.setVolume(Number(e.target.value))} onPointerUp={(e) => e.currentTarget.blur()} />}
+    </span>
+  );
+}
+
 function LobbyPanel({ room }: { room: RoomInfo }) {
   const isHost = room.host === room.you;
   const info = GAMES.find((g) => g.id === room.game)!;
   const n = room.players.filter((p) => p.online).length;
-  const fits = n >= info.min && n <= info.max;
+  const min = info.minHumans ?? info.min;
+  const fits = n >= min && n <= info.max;
   return (
     <div className="lobby">
       <h2>{isHost ? "Chọn trò chơi" : "Chủ phòng đang chọn trò"}</h2>
@@ -202,7 +229,7 @@ function LobbyPanel({ room }: { room: RoomInfo }) {
         ) : (
           <p className="muted">Chờ chủ phòng bắt đầu {info.name}.</p>
         )}
-        {!fits && <p className="muted">{n < info.min ? `Cần ít nhất ${info.min} người. Gửi mã ${room.code} cho bạn bè nhé.` : `Trò này chỉ chơi tối đa ${info.max} người.`}</p>}
+        {!fits && <p className="muted">{n < min ? `Cần ít nhất ${min} người. Gửi mã ${room.code} cho bạn bè nhé.` : `Trò này chỉ chơi tối đa ${info.max} người.`}</p>}
       </div>
     </div>
   );

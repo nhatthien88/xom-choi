@@ -826,3 +826,21 @@
     display: none;
   }
 }
+
+.phao-roster-item.bot {
+  border-style: dashed;
+}
+
+.phao-bot-x {
+  border: 0;
+  background: transparent;
+  color: #c92a2a;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.phao-add-bot {
+  margin-top: 8px;
+  align-items: center;
+}

@@ -37,8 +37,8 @@ class Bot {
   }
 }
 
-const KINDS = ["sync", "choose", "seg", "clear", "undo", "pass", "play", "roll", "move", "place", "pay", "yes", "no", "pick", "ready", "vote", "bet", "done", "rate", "x"];
-const FIELDS = ["id", "h", "q", "r", "f", "n", "cards", "word", "p", "c", "w", "s", "hearts", "tag", "on"];
+const KINDS = ["sync", "choose", "seg", "clear", "undo", "pass", "play", "roll", "move", "place", "pay", "yes", "no", "pick", "ready", "vote", "bet", "done", "rate", "hit", "stand", "reveal", "in", "stop", "set", "begin", "ask", "accuse", "guess", "addBot", "removeBot", "team", "x"];
+const FIELDS = ["id", "h", "q", "r", "f", "n", "cards", "word", "p", "c", "w", "s", "hearts", "tag", "on", "all", "yes", "place", "seq", "lock", "level", "team"];
 const WORDS = ["con mèo", "mèo con", "hoa hồng", "hồng hào", "a", "bầu cua tôm cá", "anh em", "em út"];
 
 describe("garbage from clients", () => {
@@ -117,6 +117,6 @@ describe("garbage from clients", () => {
         expect(lobby.rooms.size, `seed ${seed}`).toBe(0);
         expect(vi.getTimerCount(), `seed ${seed}`).toBe(0);
       }
-    });
+    }, 30_000);
   }
 });

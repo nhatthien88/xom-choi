@@ -1,10 +1,12 @@
-export type GameId = "draw" | "tienlen" | "cangua" | "gianhdat" | "typhu" | "masoi" | "baucua" | "noitu" | "vechung" | "nuoithu" | "duathu" | "phao" | "bom" | "bong" | "sansap";
+export type GameId = "draw" | "tienlen" | "cangua" | "gianhdat" | "typhu" | "masoi" | "baucua" | "noitu" | "vechung" | "nuoithu" | "duathu" | "phao" | "bom" | "bong" | "sansap" | "gian" | "xidach" | "vodai";
 
 export interface GameInfo {
   id: GameId;
   name: string;
   min: number;
   max: number;
+  /** Fewer real people may start when the game can fill seats with computer players. */
+  minHumans?: number;
   desc: string;
   /** Kept in the code but not offered to players. */
   hidden?: boolean;
@@ -22,10 +24,13 @@ export const GAMES: GameInfo[] = [
   { id: "vechung", name: "Vẽ chung", min: 2, max: 4, desc: "Mỗi người vẽ một phần của cùng một bức tranh mà không thấy phần của người kia. Hết giờ ghép lại xem ra con gì.", hidden: true },
   { id: "nuoithu", name: "Nuôi thú chung", min: 2, max: 4, desc: "Cả phòng cùng chăm một bé thú: cho ăn, tắm, chơi cùng. Chăm khéo thì bé lớn nhanh, đây là trò hợp tác.", hidden: true },
   { id: "duathu", name: "Đua thú", min: 2, max: 8, desc: "Mỗi người một bé thú, bấm đúng nhịp để chạy thật nhanh về đích.", hidden: true },
-  { id: "phao", name: "Bắn pháo", min: 2, max: 4, desc: "Canh góc, canh gió, giữ lực để bắn pháo phá địa hình và hạ đối thủ. Chơi đơn hoặc đôi 2v2 với 6 nhân vật." },
+  { id: "phao", name: "Bắn pháo", min: 2, max: 4, minHumans: 1, desc: "Canh góc, canh gió, giữ lực để bắn pháo phá địa hình và hạ đối thủ. Chơi đơn hoặc đôi 2v2 với 6 nhân vật, thiếu người thì thêm máy." },
   { id: "bom", name: "Chuyền bom", min: 2, max: 5, desc: "Cầm bom thì chạy đuổi chạm người khác để chuyền đi. Ngòi hết thì nổ, càng về cuối bom càng nhanh nổ. Ai sống sót cuối cùng thì thắng." },
   { id: "bong", name: "Bóng đá mini", min: 2, max: 6, desc: "Bóng đá thời gian thực 1v1, 2v2, 3v3: chạy, dắt bóng, giữ nút để sút mạnh. Hết giờ hòa thì đá bàn thắng vàng." },
   { id: "sansap", name: "Sàn sập", min: 2, max: 8, desc: "4–5 tầng sàn lục giác, chạm chân vào ô nào ô đó sáng trắng rồi sập. Nhảy lò cò để tiết kiệm sàn, rơi khỏi tầng cuối là thua. Ai trụ lại cuối cùng thì thắng vòng." },
+  { id: "gian", name: "Gián điệp", min: 3, max: 8, desc: "Ai cũng biết mình đang ở đâu, trừ gián điệp. Hỏi qua hỏi lại để lật mặt kẻ giả danh, còn gián điệp thì nghe ngóng để đoán ra địa điểm." },
+  { id: "xidach", name: "Xì dách", min: 2, max: 6, desc: "Xì dách kiểu Việt: cái xoay vòng, rút tới 5 lá, dưới 16 là non, quá 21 là quắc. Xì bàn, xì dách thắng ngay, ngũ linh ăn gấp đôi. Cược chip ảo, ai nhiều chip nhất thì thắng." },
+  { id: "vodai", name: "Võ đài", min: 2, max: 8, desc: "Đối kháng 1v1 nhìn ngang: 4 võ sĩ bóng đen, đỡ đòn, phản đòn, combo, kỹ năng và tuyệt chiêu. Phòng đông thì người thắng ở lại, người khác xếp hàng thách đấu. Chơi bằng bàn phím trên máy tính." },
 ];
 
 export const VISIBLE_GAMES = GAMES.filter((g) => !g.hidden);
@@ -52,6 +57,17 @@ export interface RoomInfo {
   seats: string[];
   /** Newcomers are turned away; people already in the room can still come back. */
   locked: boolean;
+  /** Listed on the home page while it waits for players. */
+  public: boolean;
+}
+
+/** What the home page may know about a public room that waits for players. */
+export interface PublicRoom {
+  code: string;
+  game: GameId;
+  host: string;
+  n: number;
+  max: number;
 }
 
 export interface ChatMsg {
@@ -65,12 +81,15 @@ export interface ChatMsg {
 export type C2S =
   | { t: "create"; name: string; token: string }
   | { t: "join"; name: string; token: string; code: string }
+  /** Join a public room waiting for this game, or open one. */
+  | { t: "quick"; name: string; token: string; game: GameId }
   | { t: "chat"; text: string }
   | { t: "pick"; game: GameId }
   | { t: "start" }
   | { t: "end" }
   | { t: "leave" }
   | { t: "lock"; on: boolean }
+  | { t: "public"; on: boolean }
   | { t: "kick"; id: string }
   | { t: "act"; a: any };
 

@@ -1,4 +1,5 @@
-import type { Ranked } from "../../shared/protocol.ts";
+import { GAMES, type Ranked } from "../../shared/protocol.ts";
+import { BotIds, botName, type BotLevel, type BotSeat, botThinkMs, isBotLevel, keepBots } from "./bots.ts";
 import {
   buildTerrain,
   carveCrater,
@@ -26,6 +27,7 @@ import {
   WORLD_H,
   WORLD_W,
 } from "./phao-maps.ts";
+import { hasLineOfSight, solveBotShot } from "./phao-sim.ts";
 import { AWAY_MS, Countdown, type Game, type Host, type Seat, shuffle } from "./types.ts";
 
 export const SETUP_MS = 45_000;
@@ -35,12 +37,22 @@ export const HEAL_ITEM_AMOUNT = 300;
 export const THAYTHUOC_ULT_HEAL = 180;
 export const FREEZE_DELAY = 135;
 export const DRILL_DIST = 64;
+export const PHAO_MAX_PLAYERS = GAMES.find((g) => g.id === "phao")!.max;
+
+/** Aim spread per level: angle in degrees, power in percent points. */
+export const BOT_AIM: Record<BotLevel, { angle: number; power: number }> = {
+  easy: { angle: 7, power: 12 },
+  normal: { angle: 3.5, power: 6 },
+  hard: { angle: 1.2, power: 2 },
+};
 
 export type Team = "A" | "B";
 
 export interface PhaoPlayerView {
   id: string;
   name: string;
+  /** Set for computer players. */
+  bot: BotLevel | null;
   charId: CharId | null;
   team: Team | null;
   x: number;
@@ -140,6 +152,7 @@ export interface PhaoView {
 interface PlayerState {
   id: string;
   name: string;
+  bot: BotLevel | null;
   charId: CharId | null;
   team: Team | null;
   x: number;
@@ -332,16 +345,28 @@ export class PhaoGame implements Game {
   private timer = new Countdown();
   private turnOnline = true;
   private disposed = false;
+  private botIds = new BotIds();
+  private botTimer = new Countdown();
 
   constructor(
     seats: Seat[],
     private host: Host,
+    bots?: BotSeat[],
   ) {
-    this.players = seats.map((s, i) => ({
-      id: s.id,
-      name: s.name,
+    this.players = seats.map((s, i) => this.newPlayer(s.id, s.name, i, null));
+    for (const b of keepBots(bots, seats.length, PHAO_MAX_PLAYERS)) this.addBot(b.level);
+    if (this.players.length === 4) this.players.forEach((p, i) => (p.team = i % 2 === 0 ? "A" : "B"));
+
+    this.timer.set(SETUP_MS, () => this.autoFinishSetup());
+  }
+
+  private newPlayer(id: string, name: string, i: number, bot: BotLevel | null): PlayerState {
+    return {
+      id,
+      name,
+      bot,
       charId: null,
-      team: seats.length === 4 ? (i % 2 === 0 ? "A" : "B") : null,
+      team: null,
       x: 200,
       y: 400,
       facing: 1,
@@ -359,9 +384,35 @@ export class PhaoGame implements Game {
       cooldowns: emptyCooldowns(),
       damageDealt: 0,
       deathOrder: 0,
-    }));
+    };
+  }
 
-    this.timer.set(SETUP_MS, () => this.autoFinishSetup());
+  private addBot(level: BotLevel): PlayerState {
+    const id = this.botIds.next();
+    const p = this.newPlayer(id, botName(level, this.players.map((x) => x.name)), this.players.length, level);
+    p.charId = CHAR_IDS[Math.floor(this.host.rng() * CHAR_IDS.length)];
+    this.players.push(p);
+    return p;
+  }
+
+  bots(): BotSeat[] {
+    return this.players.filter((p) => p.bot).map((p) => ({ id: p.id, name: p.name, level: p.bot! }));
+  }
+
+  /** Bots never drop; everyone else is whatever the room says. */
+  private online(id: string): boolean {
+    return !!this.find(id)?.bot || this.host.online(id);
+  }
+
+  /** Move bots between teams so each side has 2, when humans alone do not overfill a side. */
+  private balanceBotTeams(): void {
+    for (const [from, to] of [["A", "B"], ["B", "A"]] as const) {
+      while (this.players.filter((p) => p.team === from).length > 2) {
+        const b = this.players.find((p) => p.team === from && p.bot);
+        if (!b) break;
+        b.team = to;
+      }
+    }
   }
 
   private find(id: string): PlayerState | undefined {
@@ -396,6 +447,7 @@ export class PhaoGame implements Game {
       players: this.players.map((p) => ({
         id: p.id,
         name: p.name,
+        bot: p.bot,
         charId: p.charId,
         team: p.team,
         x: r1(p.x),
@@ -505,15 +557,35 @@ export class PhaoGame implements Game {
         if (this.mode !== "duo") throw new Error("Chỉ chọn đội ở chế độ đôi.");
         if (a.team !== "A" && a.team !== "B") throw new Error("Đội không hợp lệ.");
         p.team = a.team;
+        this.balanceBotTeams();
+        this.host.update();
+        return;
+      }
+      case "addBot": {
+        if (!this.isHost(p.id)) throw new Error("Chỉ chủ phòng mới thêm máy được.");
+        if (!isBotLevel(a.level)) throw new Error("Mức máy không hợp lệ.");
+        if (this.players.length >= PHAO_MAX_PLAYERS) throw new Error(`Bắn pháo chỉ có ${PHAO_MAX_PLAYERS} ghế.`);
+        this.addBot(a.level);
+        this.host.update();
+        return;
+      }
+      case "removeBot": {
+        if (!this.isHost(p.id)) throw new Error("Chỉ chủ phòng mới bỏ máy được.");
+        const b = this.players.find((x) => x.id === a.id && x.bot);
+        if (!b) throw new Error("Không có máy này.");
+        this.players = this.players.filter((x) => x !== b);
+        if (this.mode === "duo") this.mode = "solo";
         this.host.update();
         return;
       }
       case "begin": {
         if (!this.isHost(p.id)) throw new Error("Chỉ chủ phòng mới bắt đầu trận được.");
+        if (this.players.length < 2) throw new Error("Cần ít nhất 2 người, hãy thêm máy để chơi.");
         if (this.players.some((pl) => !pl.charId)) {
           throw new Error("Chờ mọi người chọn xong nhân vật.");
         }
         if (this.mode === "duo") {
+          this.balanceBotTeams();
           const countA = this.players.filter((pl) => pl.team === "A").length;
           if (countA !== 2) throw new Error("Chế độ đôi cần đúng 2 người mỗi đội.");
         }
@@ -527,6 +599,7 @@ export class PhaoGame implements Game {
 
   private autoFinishSetup(): void {
     if (this.disposed || this.phase !== "setup") return;
+    if (this.players.length < 2) this.addBot("normal");
     for (const p of this.players) {
       if (!p.charId) {
         p.charId = CHAR_IDS[Math.floor(this.host.rng() * CHAR_IDS.length)];
@@ -677,13 +750,66 @@ export class PhaoGame implements Game {
 
   private armTurnTimer(): void {
     if (this.phase !== "turn") return;
-    this.turnOnline = this.host.online(this.turnId);
+    this.turnOnline = this.online(this.turnId);
     const ms = this.turnOnline ? PHAO_TURN_MS : AWAY_MS;
     this.timer.set(ms, () => {
       if (this.disposed || this.phase !== "turn") return;
       const p = this.find(this.turnId);
       if (p) this.endTurn(p, 80);
     });
+    const cur = this.find(this.turnId);
+    if (cur?.bot) {
+      const id = cur.id;
+      const turn = this.turnCount;
+      this.botTimer.set(botThinkMs(this.host.rng), () => {
+        if (this.disposed || this.phase !== "turn" || this.turnId !== id || this.turnCount !== turn) return;
+        this.botPlay(cur);
+      });
+    }
+  }
+
+  /** One bot turn: maybe an item or ultimate, then a shot at the nearest foe with level-based spread. */
+  private botPlay(me: PlayerState): void {
+    const level = me.bot!;
+    const foes = this.players.filter((x) => x.alive && !this.sameSide(me, x));
+    if (!foes.length) return this.endTurn(me, 80);
+    const foe = foes.reduce((a, b) => (Math.abs(b.x - me.x) < Math.abs(a.x - me.x) ? b : a));
+    const rng = this.host.rng;
+    const tryAct = (a: unknown) => {
+      try {
+        this.act(me.id, a);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const stillMyTurn = () => this.phase === "turn" && this.turnId === me.id;
+
+    let straightUlt = false;
+    if (me.rage >= 100) {
+      if (me.charId === "thaythuoc") {
+        if (me.hp <= me.maxHp * 0.8) tryAct({ k: "ult" });
+      } else if (me.charId === "ninja") {
+        if (hasLineOfSight(this.grid, me.x, me.y - CHAR_CENTER_Y - 4, foe.x, foe.y - CHAR_CENTER_Y)) straightUlt = tryAct({ k: "ult" });
+      } else {
+        tryAct({ k: "ult" });
+      }
+      if (!stillMyTurn()) return;
+    }
+    if (level !== "easy") {
+      if (me.hp <= me.maxHp * 0.55 && me.cooldowns.heal === 0) tryAct({ k: "item", item: "heal" });
+      else if (!straightUlt && me.cooldowns.power === 0 && rng() < (level === "hard" ? 0.8 : 0.4)) tryAct({ k: "item", item: "power" });
+      if (!stillMyTurn()) return;
+    }
+
+    // A steady rng gives the exact solution; the spread comes from the level below.
+    const aim = solveBotShot(me.x, me.y - CHAR_CENTER_Y, foe.x, foe.y - CHAR_CENTER_Y, this.wind, me.charId!, straightUlt, () => 0.5);
+    const noise = () => (rng() + rng() + rng() - 1.5) / 1.5;
+    const spread = BOT_AIM[level];
+    const spec = CHARS[me.charId!];
+    const angle = Math.round(clamp(aim.angle + noise() * spread.angle, spec.minAngle, spec.maxAngle));
+    const power = Math.round(clamp(aim.power + noise() * spread.power, 5, 100));
+    if (!tryAct({ k: "fire", angle, power, facing: aim.facing }) && stillMyTurn()) this.endTurn(me, 80);
   }
 
   private actMove(p: PlayerState, a: any): void {
@@ -1182,6 +1308,10 @@ export class PhaoGame implements Game {
 
   private conclude(result: Ranked[], quiet: boolean): void {
     this.timer.clear();
+    this.botTimer.clear();
+    // The room only knows real people, so it cannot name a winning bot.
+    const top = this.find(result[0]?.id ?? "");
+    if (!quiet && top?.bot) this.host.say(`${top.name} thắng ván này!`, "good");
     this.phase = "over";
     this.result = result;
     this.host.finish(result, quiet ? { quiet: true } : undefined);
@@ -1190,7 +1320,7 @@ export class PhaoGame implements Game {
 
   presence(): void {
     if (this.phase !== "turn") return;
-    const online = this.host.online(this.turnId);
+    const online = this.online(this.turnId);
     if (online === this.turnOnline) return;
     this.armTurnTimer();
     this.host.update();
@@ -1199,9 +1329,10 @@ export class PhaoGame implements Game {
   dispose(): void {
     this.disposed = true;
     this.timer.clear();
+    this.botTimer.clear();
   }
 }
 
-export function createPhao(seats: Seat[], host: Host): Game {
-  return new PhaoGame(seats, host);
+export function createPhao(seats: Seat[], host: Host, bots?: BotSeat[]): Game {
+  return new PhaoGame(seats, host, bots);
 }
