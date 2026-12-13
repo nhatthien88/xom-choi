@@ -37,7 +37,8 @@ const CREATES_PER_MIN = 10;
 const MISSES_PER_MIN = 10;
 /** The home page asks every 5s: room for more open pages than sockets one address may hold (MAX_PER_ADDR). */
 const LISTS_PER_MIN = 600;
-const QUICKS_PER_MIN = 20;
+/** A whole classroom behind one router (MAX_PER_ADDR sockets) can quick-play in the same minute. */
+const QUICKS_PER_MIN = 60;
 const LIST_CACHE_MS = 1000;
 const MAX_LISTED = 30;
 /** Addresses remembered for rate limits; beyond this the least recently seen are forgotten first. */

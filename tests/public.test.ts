@@ -119,7 +119,7 @@ describe("public rooms", () => {
       expect(b.errors).toEqual([]);
     }
     expect(lobby.rooms.size).toBe(2);
-    for (let i = 10; i < 20; i++) new Bot(lobby, `P${i}`, `token-P${i}`, "addr").send({ t: "quick", name: `P${i}`, token: `token-P${i}`, game: "bong" });
+    for (let i = 10; i < 60; i++) new Bot(lobby, `P${i}`, `token-P${i}`, "addr").send({ t: "quick", name: `P${i}`, token: `token-P${i}`, game: "bong" });
     const late = new Bot(lobby, "Late", "token-late", "addr");
     late.send({ t: "quick", name: "Late", token: late.token, game: "bong" });
     expect(late.errors).toEqual(["Bạn thử nhiều quá, chờ một phút rồi thử lại nhé."]);
