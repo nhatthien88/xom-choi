@@ -167,7 +167,9 @@ export const createXiDach: Factory = (seats, host) => {
   const betWaiting = () => players().some((i) => host.online(order[i]) && !hands[i].ready);
   const armBet = () => after(betWaiting() ? BET_MS : AWAY_MS, deal);
 
-  function pay(i: number, delta: number) {
+  /** Nobody loses more than they hold: a doubled loss is capped at the loser's chips. */
+  function pay(i: number, owed: number) {
+    const delta = owed < 0 ? Math.max(owed, -chips[order[i]]) : Math.min(owed, Math.max(chips[order[dealer]], 0));
     hands[i].done = true;
     hands[i].delta = delta;
     hands[dealer].delta -= delta;

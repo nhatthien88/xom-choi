@@ -121,6 +121,23 @@ describe("xì dách game", () => {
     expect(v()).toMatchObject({ phase: "bet", dealer: "b", round: 2 });
   });
 
+  it("never takes more chips than a loser holds", () => {
+    // Unshuffled deck: b, c and the dealer a all hold 20; a hits a queen, goes bust and cannot cover both bets.
+    const host: Host = { update() {}, emit() {}, say() {}, online: () => true, finish() {}, rng: () => 0.9999 };
+    const g = createXiDach(["a", "b", "c"].map((id) => ({ id, name: id })), host);
+    const v = () => g.view("a") as XiDachView;
+    g.act("b", { k: "bet", n: 1000 });
+    g.act("b", { k: "ready" });
+    g.act("c", { k: "bet", n: 1000 });
+    g.act("c", { k: "ready" });
+    g.act("b", { k: "stand" });
+    g.act("c", { k: "stand" });
+    g.act("a", { k: "hit" });
+    expect(v().phase).toBe("show");
+    expect(v().chips).toEqual({ a: 0, b: 2000, c: 1000 });
+    expect(Object.values(v().chips).reduce((s, c) => s + c, 0)).toBe(3 * START_CHIPS);
+  });
+
   it("hides face-down cards, rotates the dealer, keeps chips balanced and ends", () => {
     const { bots, host } = table(4);
     for (let round = 1; round <= 8; round++) {
