@@ -5,6 +5,7 @@ import { Lobby } from "../server/rooms.ts";
 class Bot {
   room!: RoomInfo;
   errors: string[] = [];
+  chat: string[] = [];
   session: { message(m: C2S): void; close(): void };
   constructor(
     lobby: Lobby,
@@ -12,7 +13,7 @@ class Bot {
     readonly token = `token-${name}`,
     from = "",
   ) {
-    this.session = lobby.connect({ send: (m: S2C) => (m.t === "room" ? (this.room = m.room) : m.t === "err" && this.errors.push(m.msg)), close: () => {} }, from);
+    this.session = lobby.connect({ send: (m: S2C) => (m.t === "room" ? (this.room = m.room) : m.t === "err" ? this.errors.push(m.msg) : m.t === "chat" && this.chat.push(m.msg.text)), close: () => {} }, from);
   }
   send(m: C2S) {
     this.session.message(m);
@@ -48,6 +49,8 @@ describe("public rooms", () => {
     expect(JSON.stringify(list(lobby))).not.toContain("token");
     a.send({ t: "public", on: false });
     expect(list(lobby)).toEqual([]);
+    a.send({ t: "lock", on: true });
+    expect(a.chat.at(-1)).toBe("Chủ phòng đã khóa phòng, không nhận người mới.");
   });
 
   it("hides locked, full, playing and empty rooms", () => {
@@ -57,7 +60,10 @@ describe("public rooms", () => {
     a.send({ t: "pick", game: "tienlen" });
     a.send({ t: "lock", on: true });
     expect(list(lobby)).toEqual([]);
+    expect(a.chat.at(-1)).toBe("Phòng đang khóa nên tạm ẩn khỏi trang chủ.");
     a.send({ t: "lock", on: false });
+    expect(a.room.public).toBe(true);
+    expect(a.chat.at(-1)).toBe("Phòng hiện lại trên trang chủ.");
     const others = [1, 2, 3].map((i) => {
       const b = new Bot(lobby, `P${i}`);
       b.send({ t: "join", name: b.name, token: b.token, code: a.room.code });

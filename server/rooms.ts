@@ -243,6 +243,7 @@ export class Room {
         if (!isHost) return;
         this.locked = !!m.on;
         this.say(this.locked ? "Chủ phòng đã khóa phòng, không nhận người mới." : "Chủ phòng đã mở khóa phòng.");
+        if (this.isPublic) this.say(this.locked ? "Phòng đang khóa nên tạm ẩn khỏi trang chủ." : "Phòng hiện lại trên trang chủ.");
         return this.sendRoom();
       case "public":
         if (!isHost || this.isPublic === !!m.on) return;
