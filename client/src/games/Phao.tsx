@@ -20,6 +20,7 @@ import {
 import type { PhaoPlayerView, PhaoView, ProjectilePath } from "../../../server/games/phao.ts";
 import { type GameProps, Result, useSecondsLeft } from "../common.tsx";
 import { net } from "../net.ts";
+import { sfx, sfxAt } from "../sound.ts";
 import { CHAR_ART, FX, MAP_ART } from "./phao-art.ts";
 import "./phao.css";
 import { bgScale, img, renderDpr, whenLoaded } from "./sprite.ts";
@@ -323,6 +324,8 @@ function PhaoBattle({ view, room, me }: GameProps<PhaoView>) {
       animRef.current.shotSeq = view.shot.seq;
       animRef.current.startTime = performance.now();
       animRef.current.appliedCraters = 0;
+      sfx("fire");
+      for (const p of view.shot.paths) if (p.hit) sfxAt("explode", p.startMs + p.durMs);
     }
   }, [view.shot?.seq]);
 

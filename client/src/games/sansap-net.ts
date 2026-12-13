@@ -2,6 +2,7 @@
 // theo snapshot, người khác thì nội suy giữa các snapshot. Trạng thái ô nhận theo kiểu delta.
 import { FALL_MS, jumpZ, type MoveState, stepMove, T_GONE, T_OK, TICK_MS } from "../../../server/games/sansap-sim.ts";
 import { F_ALIVE, F_FALL, type SanSapSnap } from "../../../server/games/sansap.ts";
+import { sfx } from "../sound.ts";
 
 /** Gửi input tối đa 20 lần/giây. */
 const SEND_GAP = 50;
@@ -210,6 +211,7 @@ export class SanSapNet {
     if ((q.dx !== this.sent.dx || q.dy !== this.sent.dy || this.jumpWant) && now - this.lastSend >= SEND_GAP && this.meIdx >= 0) {
       this.seq++;
       jump = this.jumpWant;
+      if (jump) sfx("jump");
       this.jumpWant = false;
       this.sent = { ...q };
       this.send({ k: "input", dx: q.dx, dy: q.dy, ...(jump ? { jump: true } : {}), seq: this.seq });

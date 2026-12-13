@@ -17,6 +17,7 @@ import { Bom } from "./games/Bom.tsx";
 import { Bong } from "./games/Bong.tsx";
 import { SanSap } from "./games/SanSap.tsx";
 import { net, useNet } from "./net.ts";
+import { sfx, sound, useSound } from "./sound.ts";
 
 const BOARDS: Record<GameId, React.ComponentType<GameProps<any>>> = { draw: Draw, tienlen: TienLen, cangua: CaNgua, gianhdat: GianhDat, typhu: TyPhu, masoi: MaSoi, baucua: BauCua, noitu: NoiTu, vechung: VeChung, nuoithu: NuoiThu, duathu: DuaThu, phao: Phao, bom: Bom, bong: Bong, sansap: SanSap };
 
@@ -102,6 +103,7 @@ function RoomScreen() {
   const me = room.you;
   const Board = s.game && s.view ? BOARDS[s.game] : null;
   const [copied, setCopied] = useState(false);
+  useRoomSounds();
   // Trò chơi màn ngang trên điện thoại: chat mặc định thu gọn, người chơi tự mở thì giữ mở.
   const landscape = !!s.game && LANDSCAPE_GAMES.has(s.game);
   const chatToggled = useRef(false);
@@ -159,6 +161,7 @@ function RoomScreen() {
         {room.host === me && room.playing && (
           <button className="btn small" onClick={() => confirm("Dừng ván đang chơi?") && net.send({ t: "end" })}>Dừng ván</button>
         )}
+        <SoundButton />
         <button className="btn small ghost" onClick={() => net.leave()}>Rời phòng</button>
       </header>
       {s.status !== "open" && <div className="banner">Mất kết nối, đang nối lại…</div>}
@@ -173,6 +176,67 @@ function RoomScreen() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Âm chung cho mọi trò: đếm ngược bắt đầu ván, thắng/thua, tin nhắn mới khi tab không focus. */
+function useRoomSounds() {
+  const { view, game, chat, room } = useNet();
+  const phase: string | undefined = view?.phase;
+  const counting = phase === "count";
+  useEffect(() => {
+    if (!counting) return;
+    const left = typeof view?.left === "number" && view.left > 0 ? view.left : (view?.snap?.c ?? 3000);
+    const end = Date.now() + left;
+    let shown = -1;
+    const beat = () => {
+      const secs = Math.ceil((end - Date.now()) / 1000);
+      if (secs > 0 && secs !== shown) {
+        shown = secs;
+        sfx("count");
+      }
+    };
+    beat();
+    const h = setInterval(beat, 100);
+    return () => clearInterval(h);
+  }, [counting]);
+  const prevPhase = useRef(phase);
+  useEffect(() => {
+    if (prevPhase.current === "count" && phase && phase !== "count" && phase !== "over" && game !== "bong") sfx("go");
+    prevPhase.current = phase;
+  }, [phase]);
+
+  const result: { id: string; points: number }[] | undefined = view?.result;
+  const hasResult = !!result?.length;
+  useEffect(() => {
+    if (!hasResult || !room || !result) return;
+    const mine = result.find((r) => r.id === room.you);
+    if (!mine) return;
+    const best = Math.max(...result.map((r) => r.points));
+    sfx(mine.points >= best ? "win" : "lose");
+  }, [hasResult]);
+
+  const last = chat.at(-1);
+  const lastId = useRef(last?.id ?? 0);
+  useEffect(() => {
+    if (!last || last.id <= lastId.current) return;
+    lastId.current = last.id;
+    if (last.kind === "user" && last.from !== room?.you && !document.hasFocus()) sfx("chat");
+  }, [last?.id]);
+}
+
+function SoundButton() {
+  const { on, vol } = useSound();
+  return (
+    <span className="soundctl">
+      <button className="btn small ghost" onClick={sound.toggle} aria-pressed={on} title={on ? "Tắt âm thanh" : "Bật âm thanh"} aria-label={on ? "Tắt âm thanh" : "Bật âm thanh"}>
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+          {on ? <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /> : <path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />}
+        </svg>
+      </button>
+      {on && <input type="range" min={0} max={1} step={0.1} value={vol} aria-label="Âm lượng" onChange={(e) => sound.setVolume(Number(e.target.value))} />}
+    </span>
   );
 }
 

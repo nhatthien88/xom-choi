@@ -4,6 +4,7 @@ import { F_ALIVE, F_MOVING, F_ONLINE, ROUND_CHOICES, type SanSapEvent, type SanS
 import { type Board, FAST_AFTER_MS, HEX_R, JUMP_CD, makeBoard, T_GONE, T_OK, T_WARN, THEME_IDS, THEME_NAMES } from "../../../server/games/sansap-sim.ts";
 import { type GameProps, Result, useSecondsLeft } from "../common.tsx";
 import { net } from "../net.ts";
+import { sfx } from "../sound.ts";
 import { isTouch, landscapeFullscreen, leaveFullscreen, useCompact } from "./Bom.tsx";
 import { SKIN_ART } from "./bom-art.ts";
 import { EXTRA_POSE, FX, THEME_ART } from "./sansap-art.ts";
@@ -321,6 +322,7 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
       boards.map((b) => b.tiles.length),
       (l, i, st, prev) => {
         if (prev === T_OK) erasedRef.current.push({ l, i });
+        if (prev === T_OK && st === T_WARN) sfx("crack");
         if (st === T_GONE) crumbleRef.current.push({ l, i, at: performance.now() });
       },
     );
@@ -349,6 +351,7 @@ function SanSapPlay({ view, room, me }: GameProps<SanSapView>) {
           n.onSnap(e, now);
           storeRef.current?.delta(e.rd, e.t, e.d, now);
         } else if (e.k === "out") {
+          sfx("fall");
           fxRef.current.push({ kind: "poof", x: e.x, y: e.y, layer: (storeRef.current?.sizes.length ?? 1) - 1, at: now, life: 700 });
         }
       }),
