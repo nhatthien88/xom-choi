@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from "node:crypto";
-import { type C2S, type ChatMsg, GAMES, type GameId, MAX_ROOM, ROOM_CODE_LEN, type RoomInfo, type S2C } from "../shared/protocol.ts";
+import { type C2S, type ChatMsg, GAMES, type GameId, MAX_ROOM, type PublicRoom, ROOM_CODE_LEN, type RoomInfo, type S2C } from "../shared/protocol.ts";
 import { FACTORIES } from "./games/index.ts";
 import type { Game } from "./games/types.ts";
 
@@ -35,6 +35,10 @@ const HISTORY = 50;
 const MAX_ROOMS = 2000;
 const CREATES_PER_MIN = 10;
 const MISSES_PER_MIN = 10;
+/** The home page asks every few seconds; a classroom behind one router stays well under this. */
+const LISTS_PER_MIN = 240;
+const LIST_CACHE_MS = 1000;
+const MAX_LISTED = 30;
 /** Addresses remembered for rate limits; beyond this the least recently seen are forgotten first. */
 const MAX_TRACKED = 10_000;
 /** Enough for smooth drawing and quick tapping, far too few to swamp a room. */
@@ -63,6 +67,7 @@ export class Room {
   seats: string[] = [];
   playing = false;
   locked = false;
+  isPublic = false;
   /** Tokens of people the host sent away; they cannot come back. */
   private banned = new Set<string>();
   private history: ChatMsg[] = [];
@@ -76,6 +81,17 @@ export class Room {
     /** Also allow the games that are hidden from players. */
     private allGames = false,
   ) {}
+
+  /** Public, open and waiting for players: what the home page shows, else null. */
+  listing(): PublicRoom | null {
+    if (!this.isPublic || this.locked || this.playing) return null;
+    const host = this.find(this.hostId);
+    if (!host?.conn || this.players.length >= MAX_ROOM) return null;
+    const n = this.players.filter((x) => x.conn).length;
+    const max = Math.min(MAX_ROOM, GAMES.find((g) => g.id === this.gameId)!.max);
+    if (n >= max) return null;
+    return { code: this.code, game: this.gameId, host: host.name, n, max };
+  }
 
   private find(id: string) {
     return this.players.find((p) => p.id === id);
@@ -225,6 +241,11 @@ export class Room {
         this.locked = !!m.on;
         this.say(this.locked ? "Chủ phòng đã khóa phòng, không nhận người mới." : "Chủ phòng đã mở khóa phòng.");
         return this.sendRoom();
+      case "public":
+        if (!isHost || this.isPublic === !!m.on) return;
+        this.isPublic = !!m.on;
+        this.say(this.isPublic ? "Phòng đã công khai: người lạ thấy phòng ở trang chủ và vào được." : "Phòng không còn công khai.");
+        return this.sendRoom();
       case "kick":
         if (!isHost) return;
         return this.kick(m.id);
@@ -331,6 +352,7 @@ export class Room {
         playing: this.playing,
         seats: this.game ? this.seats : [],
         locked: this.locked,
+        public: this.isPublic,
       };
       x.conn.send({ t: "room", room });
     }
@@ -346,6 +368,8 @@ export class Lobby {
   rooms = new Map<string, Room>();
   /** Recent room creations and wrong room codes per address. */
   private attempts = new Map<string, number[]>();
+  private listCache: PublicRoom[] = [];
+  private listAt = -Infinity;
 
   constructor(private opts: { allGames?: boolean } = {}) {}
 
@@ -358,6 +382,28 @@ export class Lobby {
     const room = new Room(code, () => this.rooms.delete(code), secureRandom, this.opts.allGames);
     this.rooms.set(code, room);
     return room;
+  }
+
+  /** Public rooms waiting for players, fullest first; null when this address asks too often. */
+  publicRooms(from = ""): PublicRoom[] | null {
+    const key = `list:${from}`;
+    if (this.limited(key, LISTS_PER_MIN)) return null;
+    this.count(key);
+    const now = Date.now();
+    if (now - this.listAt >= LIST_CACHE_MS) {
+      this.listAt = now;
+      this.listCache = this.waiting().slice(0, MAX_LISTED);
+    }
+    return this.listCache;
+  }
+
+  private waiting(game?: GameId) {
+    const list: PublicRoom[] = [];
+    for (const r of this.rooms.values()) {
+      const l = r.listing();
+      if (l && (!game || l.game === game)) list.push(l);
+    }
+    return list.sort((a, b) => b.n - a.n);
   }
 
   private limited(key: string, max: number) {
@@ -387,20 +433,37 @@ export class Lobby {
     let player: Player | null = null;
     return {
       message: (m: C2S) => {
-        if (m.t === "create" || m.t === "join") {
+        if (m.t === "create" || m.t === "join" || m.t === "quick") {
           if (room) return;
           const name = cleanName(m.name);
           const token = str(m.token);
           if (!name) return conn.send({ t: "err", msg: "Hãy nhập tên của bạn." });
           if (token.length < 8 || token.length > 64) return conn.send({ t: "err", msg: "Phiên không hợp lệ." });
-          if (this.limited(`${m.t}:${from}`, m.t === "create" ? CREATES_PER_MIN : MISSES_PER_MIN)) return conn.send({ t: "err", msg: "Bạn thử nhiều quá, chờ một phút rồi thử lại nhé." });
-          if (m.t === "create" && this.rooms.size >= MAX_ROOMS) return conn.send({ t: "err", msg: "Máy chủ đang đầy phòng, thử lại sau nhé." });
-          const target = m.t === "create" ? this.create() : this.rooms.get(str(m.code).toUpperCase().trim());
+          if (m.t === "quick") {
+            const info = GAMES.find((g) => g.id === m.game && (this.opts.allGames || !g.hidden));
+            if (!info) return conn.send({ t: "err", msg: "Không có trò này." });
+            for (const l of this.waiting(info.id)) {
+              const target = this.rooms.get(l.code)!;
+              const r = target.join(token, name, conn);
+              if (typeof r === "string") continue;
+              room = target;
+              player = r;
+              return;
+            }
+          }
+          const creating = m.t !== "join";
+          if (this.limited(`${creating ? "create" : "join"}:${from}`, creating ? CREATES_PER_MIN : MISSES_PER_MIN)) return conn.send({ t: "err", msg: "Bạn thử nhiều quá, chờ một phút rồi thử lại nhé." });
+          if (creating && this.rooms.size >= MAX_ROOMS) return conn.send({ t: "err", msg: "Máy chủ đang đầy phòng, thử lại sau nhé." });
+          const target = m.t === "join" ? this.rooms.get(str(m.code).toUpperCase().trim()) : this.create();
           if (!target) {
             this.count(`join:${from}`);
             return conn.send({ t: "err", msg: "Không tìm thấy phòng này." });
           }
-          if (m.t === "create") this.count(`create:${from}`);
+          if (creating) this.count(`create:${from}`);
+          if (m.t === "quick") {
+            target.isPublic = true;
+            target.gameId = m.game;
+          }
           const r = target.join(token, name, conn);
           if (typeof r === "string") return conn.send({ t: "err", msg: r });
           room = target;

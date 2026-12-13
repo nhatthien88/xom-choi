@@ -52,6 +52,17 @@ export interface RoomInfo {
   seats: string[];
   /** Newcomers are turned away; people already in the room can still come back. */
   locked: boolean;
+  /** Listed on the home page while it waits for players. */
+  public: boolean;
+}
+
+/** What the home page may know about a public room that waits for players. */
+export interface PublicRoom {
+  code: string;
+  game: GameId;
+  host: string;
+  n: number;
+  max: number;
 }
 
 export interface ChatMsg {
@@ -65,12 +76,15 @@ export interface ChatMsg {
 export type C2S =
   | { t: "create"; name: string; token: string }
   | { t: "join"; name: string; token: string; code: string }
+  /** Join a public room waiting for this game, or open one. */
+  | { t: "quick"; name: string; token: string; game: GameId }
   | { t: "chat"; text: string }
   | { t: "pick"; game: GameId }
   | { t: "start" }
   | { t: "end" }
   | { t: "leave" }
   | { t: "lock"; on: boolean }
+  | { t: "public"; on: boolean }
   | { t: "kick"; id: string }
   | { t: "act"; a: any };
 

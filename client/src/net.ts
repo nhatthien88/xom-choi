@@ -26,7 +26,7 @@ let state: State = { status: "idle", room: null, game: null, view: null, deadlin
 const subs = new Set<() => void>();
 const evSubs = new Set<(e: any) => void>();
 let ws: WebSocket | null = null;
-let wanted: { name: string; code: string | null } | null = null;
+let wanted: { name: string; code: string | null; quick?: GameId } | null = null;
 let retry = 0;
 /** The server has put this connection in the room. */
 let joined = false;
@@ -60,8 +60,9 @@ function open() {
     retry = 0;
     joined = false;
     set({ status: "open" });
-    const { name, code } = wanted;
-    sock.send(JSON.stringify(code ? { t: "join", name, token, code } : { t: "create", name, token }));
+    const { name, code, quick } = wanted;
+    const m: C2S = code ? { t: "join", name, token, code } : quick ? { t: "quick", name, token, game: quick } : { t: "create", name, token };
+    sock.send(JSON.stringify(m));
   };
   sock.onmessage = (ev) => ws === sock && on(JSON.parse(ev.data) as S2C);
   sock.onclose = () => {
@@ -107,9 +108,10 @@ function reset() {
 }
 
 export const net = {
-  enter(name: string, code: string | null) {
+  /** Without a code, `quick` joins a public room waiting for that game (or opens one). */
+  enter(name: string, code: string | null, quick?: GameId) {
     localStorage.setItem("xc-name", name);
-    wanted = { name, code };
+    wanted = { name, code, quick };
     if (!ws) open();
   },
   send(m: C2S) {

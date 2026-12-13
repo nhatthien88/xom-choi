@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { GAMES, type GameId, ROOM_CODE_LEN, type RoomInfo, VISIBLE_GAMES } from "../../shared/protocol.ts";
+import { GAMES, type GameId, type RoomInfo, VISIBLE_GAMES } from "../../shared/protocol.ts";
 import { Avatar, COLORS, GameIcon, type GameProps } from "./common.tsx";
 import { CaNgua } from "./games/CaNgua.tsx";
 import { Draw } from "./games/Draw.tsx";
@@ -16,6 +16,7 @@ import { Phao } from "./games/Phao.tsx";
 import { Bom } from "./games/Bom.tsx";
 import { Bong } from "./games/Bong.tsx";
 import { SanSap } from "./games/SanSap.tsx";
+import { Home } from "./Home.tsx";
 import { net, useNet } from "./net.ts";
 
 const BOARDS: Record<GameId, React.ComponentType<GameProps<any>>> = { draw: Draw, tienlen: TienLen, cangua: CaNgua, gianhdat: GianhDat, typhu: TyPhu, masoi: MaSoi, baucua: BauCua, noitu: NoiTu, vechung: VeChung, nuoithu: NuoiThu, duathu: DuaThu, phao: Phao, bom: Bom, bong: Bong, sansap: SanSap };
@@ -31,62 +32,6 @@ export function App() {
       {s.room ? <RoomScreen /> : <Home busy={s.status !== "idle"} />}
       {s.error && <div className="toast" role="alert">{s.error}</div>}
     </>
-  );
-}
-
-function Home({ busy }: { busy: boolean }) {
-  const [name, setName] = useState(net.savedName());
-  const [code, setCode] = useState(net.urlRoom().code);
-  const invited = !!net.urlRoom().code;
-  const ok = name.trim().length > 0;
-  return (
-    <main className="home">
-      <header className="hero">
-        <div className="logo">Xóm<span>Chơi</span></div>
-        <h1>Rủ cả hội vào chơi</h1>
-        <p>Tạo phòng, gửi mã cho bạn bè, vừa chơi vừa chat. Không cần tài khoản.</p>
-      </header>
-
-      <section className="card enter">
-        <label>
-          Tên của bạn
-          <input value={name} maxLength={16} placeholder="Ví dụ: Tí" onChange={(e) => setName(e.target.value)} autoFocus />
-        </label>
-        {invited ? (
-          <button className="btn primary big" disabled={!ok || busy} onClick={() => net.enter(name.trim(), code)}>
-            Vào phòng {code}
-          </button>
-        ) : (
-          <>
-            <button className="btn primary big" disabled={!ok || busy} onClick={() => net.enter(name.trim(), null)}>
-              Tạo phòng mới
-            </button>
-            <div className="or">hoặc vào phòng của bạn bè</div>
-            <form
-              className="row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (ok && code.length === ROOM_CODE_LEN) net.enter(name.trim(), code);
-              }}
-            >
-              <input className="code" value={code} maxLength={ROOM_CODE_LEN} placeholder="MÃ PHÒNG" onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
-              <button className="btn" disabled={!ok || code.length !== ROOM_CODE_LEN || busy}>Vào</button>
-            </form>
-          </>
-        )}
-      </section>
-
-      <section className="games">
-        {VISIBLE_GAMES.map((g) => (
-          <article key={g.id} className={`card game g-${g.id}`}>
-            <GameIcon id={g.id} />
-            <h3>{g.name}</h3>
-            <span className="count">{g.min}–{g.max} người</span>
-            <p>{g.desc}</p>
-          </article>
-        ))}
-      </section>
-    </main>
   );
 }
 
@@ -154,6 +99,16 @@ function RoomScreen() {
         {room.host === me && (
           <button className="btn small ghost" onClick={() => net.send({ t: "lock", on: !room.locked })} title={room.locked ? "Cho người mới vào lại" : "Không nhận người mới"}>
             {room.locked ? "Mở khóa" : "Khóa phòng"}
+          </button>
+        )}
+        {room.host === me && (
+          <button
+            className={`btn small ghost pubtoggle ${room.public ? "on" : ""}`}
+            aria-pressed={room.public}
+            onClick={() => net.send({ t: "public", on: !room.public })}
+            title={room.public ? "Đang hiện ở trang chủ cho người lạ vào" : "Hiện phòng ở trang chủ cho người lạ vào"}
+          >
+            {room.public ? "Đang công khai" : "Công khai phòng"}
           </button>
         )}
         {room.host === me && room.playing && (

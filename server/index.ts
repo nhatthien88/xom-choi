@@ -39,8 +39,17 @@ const SECURITY_HEADERS = {
   "x-frame-options": "DENY",
 };
 
+const addrOf = (req: IncomingMessage) => (TRUST_PROXY && String(req.headers["x-forwarded-for"] ?? "").split(",").pop()?.trim()) || (req.socket.remoteAddress ?? "");
+
 const server = createServer((req, res) => {
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+  if ((req.url ?? "").split("?")[0] === "/api/rooms") {
+    if (req.method !== "GET") return void res.writeHead(405, { allow: "GET" }).end();
+    const list = lobby.publicRooms(addrOf(req));
+    if (!list) return void res.writeHead(429, { "retry-after": "30" }).end();
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(list));
+    return;
+  }
   let path = "/";
   try {
     path = normalize(decodeURIComponent((req.url ?? "/").split("?")[0]));
@@ -94,7 +103,7 @@ const MAX_PER_ADDR = 40;
 const open = new Map<string, number>();
 
 wss.on("connection", (ws, req) => {
-  const addr = (TRUST_PROXY && String(req.headers["x-forwarded-for"] ?? "").split(",").pop()?.trim()) || (req.socket.remoteAddress ?? "");
+  const addr = addrOf(req);
   const n = (open.get(addr) ?? 0) + 1;
   open.set(addr, n);
   ws.on("close", () => {
