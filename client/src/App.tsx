@@ -235,7 +235,7 @@ function SoundButton() {
           {on ? <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /> : <path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />}
         </svg>
       </button>
-      {on && <input type="range" min={0} max={1} step={0.1} value={vol} aria-label="Âm lượng" onChange={(e) => sound.setVolume(Number(e.target.value))} />}
+      {on && <input type="range" min={0} max={1} step={0.1} value={vol} aria-label="Âm lượng" onChange={(e) => sound.setVolume(Number(e.target.value))} onPointerUp={(e) => e.currentTarget.blur()} />}
     </span>
   );
 }
