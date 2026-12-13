@@ -1,0 +1,1294 @@
+{
+ "version": 1,
+ "game": "vodai",
+ "conventions": {
+  "units": "px của ảnh SVG gốc, scale 1. Nhân vật đứng thẳng cao ~305 px (~7 đầu), gốc toạ độ thế giới = điểm sàn dưới chân, y hướng xuống.",
+  "facing": "Mọi nhân vật vẽ quay mặt sang phải (+x). Quay trái thì lật ngang cả rig (scale(-1,1)) quanh x của nhân vật.",
+  "sides": "L = bên gần camera (vẽ trước thân), R = bên xa camera (vẽ sau thân, file *Back.svg tối hơn).",
+  "part": "Mỗi bộ phận: ảnh `file` kích thước `size` [w,h]; `pivot` [x,y] là pixel trong ảnh nằm đúng trên khớp. Vẽ: translate(khớp) → rotate(góc) → drawImage(img, -pivot.x, -pivot.y).",
+  "attach": "`attach` [x,y] = vị trí khớp của bộ phận trong hệ toạ độ cục bộ của xương cha (gốc = pivot cha, chưa xoay). Với `hip` (gốc rig) là vị trí so với điểm sàn khi đứng thẳng.",
+  "angles": "Góc (độ) tương đối so với xương cha, dương = xoay theo chiều kim đồng hồ trên màn hình (ctx.rotate). Góc 0 = dáng nghỉ như ảnh: tay/chân buông thẳng xuống, thân/đầu thẳng đứng, vũ khí chĩa ngang về phía trước (+x).",
+  "root": "poses.*.root [x,y] cộng thêm vào vị trí hip (để hạ trọng tâm khi thủ thế).",
+  "z": "Thứ tự vẽ tăng dần (drawOrder liệt kê từ sau ra trước).",
+  "points": "Điểm đặc biệt trong hệ cục bộ của bộ phận: grip = điểm nắm (cẳng tay), grip2 = chỗ tay sau cầm (vũ khí 2 tay), tip = mũi vũ khí (dùng cho hitbox/vệt chém).",
+  "length": "Chiều dài xương từ pivot tới khớp con (tham khảo cho IK)."
+ },
+ "characters": {
+  "kiemkhach": {
+   "name": "Kiếm khách",
+   "color": "#ff3b4f",
+   "height": 305,
+   "preview": "chars/kiemkhach/guard.svg",
+   "portrait": "portraits/kiemkhach.svg",
+   "fx": {
+    "slash": "fx/slash-kiemkhach.svg",
+    "wave": "fx/wave-kiemkhach.svg"
+   },
+   "parts": {
+    "hip": {
+     "id": "hip",
+     "file": "chars/kiemkhach/hip.svg",
+     "parent": null,
+     "attach": [
+      0,
+      -153
+     ],
+     "length": 0,
+     "z": 6,
+     "size": [
+      67,
+      47
+     ],
+     "pivot": [
+      38,
+      22
+     ]
+    },
+    "torso": {
+     "id": "torso",
+     "file": "chars/kiemkhach/torso.svg",
+     "parent": "hip",
+     "attach": [
+      0,
+      -10
+     ],
+     "length": 86,
+     "z": 5,
+     "size": [
+      68,
+      103
+     ],
+     "pivot": [
+      33,
+      93
+     ]
+    },
+    "head": {
+     "id": "head",
+     "file": "chars/kiemkhach/head.svg",
+     "parent": "torso",
+     "attach": [
+      3,
+      -81
+     ],
+     "length": 55,
+     "z": 9,
+     "size": [
+      86,
+      86
+     ],
+     "pivot": [
+      59,
+      78
+     ]
+    },
+    "upperArmL": {
+     "id": "upperArmL",
+     "file": "chars/kiemkhach/upperArm.svg",
+     "parent": "torso",
+     "attach": [
+      7,
+      -77
+     ],
+     "length": 56,
+     "z": 10,
+     "size": [
+      45,
+      80
+     ],
+     "pivot": [
+      23,
+      12
+     ]
+    },
+    "upperArmR": {
+     "id": "upperArmR",
+     "file": "chars/kiemkhach/upperArmBack.svg",
+     "parent": "torso",
+     "attach": [
+      -12,
+      -79
+     ],
+     "length": 56,
+     "z": 1,
+     "size": [
+      45,
+      80
+     ],
+     "pivot": [
+      23,
+      12
+     ]
+    },
+    "forearmL": {
+     "id": "forearmL",
+     "file": "chars/kiemkhach/forearm.svg",
+     "parent": "upperArmL",
+     "attach": [
+      0,
+      56
+     ],
+     "length": 57,
+     "points": {
+      "grip": [
+       1,
+       56
+      ]
+     },
+     "z": 12,
+     "size": [
+      31,
+      84
+     ],
+     "pivot": [
+      15,
+      10
+     ]
+    },
+    "forearmR": {
+     "id": "forearmR",
+     "file": "chars/kiemkhach/forearmBack.svg",
+     "parent": "upperArmR",
+     "attach": [
+      0,
+      56
+     ],
+     "length": 57,
+     "points": {
+      "grip": [
+       1,
+       56
+      ]
+     },
+     "z": 2,
+     "size": [
+      31,
+      84
+     ],
+     "pivot": [
+      15,
+      10
+     ]
+    },
+    "thighL": {
+     "id": "thighL",
+     "file": "chars/kiemkhach/thigh.svg",
+     "parent": "hip",
+     "attach": [
+      6,
+      12
+     ],
+     "length": 70,
+     "z": 7,
+     "size": [
+      50,
+      98
+     ],
+     "pivot": [
+      24,
+      15
+     ]
+    },
+    "thighR": {
+     "id": "thighR",
+     "file": "chars/kiemkhach/thighBack.svg",
+     "parent": "hip",
+     "attach": [
+      -6,
+      10
+     ],
+     "length": 70,
+     "z": 3,
+     "size": [
+      50,
+      98
+     ],
+     "pivot": [
+      24,
+      15
+     ]
+    },
+    "shinL": {
+     "id": "shinL",
+     "file": "chars/kiemkhach/shin.svg",
+     "parent": "thighL",
+     "attach": [
+      0,
+      70
+     ],
+     "length": 62,
+     "z": 8,
+     "size": [
+      57,
+      84
+     ],
+     "pivot": [
+      24,
+      9
+     ]
+    },
+    "shinR": {
+     "id": "shinR",
+     "file": "chars/kiemkhach/shinBack.svg",
+     "parent": "thighR",
+     "attach": [
+      0,
+      70
+     ],
+     "length": 62,
+     "z": 4,
+     "size": [
+      57,
+      84
+     ],
+     "pivot": [
+      24,
+      9
+     ]
+    },
+    "weapon": {
+     "id": "weapon",
+     "file": "chars/kiemkhach/katana.svg",
+     "parent": "forearmL",
+     "attach": [
+      1,
+      56
+     ],
+     "points": {
+      "grip": [
+       0,
+       0
+      ],
+      "grip2": [
+       -11,
+       0
+      ],
+      "tip": [
+       172,
+       -12.787569573283859
+      ]
+     },
+     "z": 11,
+     "size": [
+      203,
+      36
+     ],
+     "pivot": [
+      25,
+      19
+     ]
+    },
+    "cape": {
+     "id": "cape",
+     "file": "chars/kiemkhach/cape.svg",
+     "parent": "torso",
+     "attach": [
+      -10,
+      -80
+     ],
+     "z": 0,
+     "size": [
+      57,
+      168
+     ],
+     "pivot": [
+      40,
+      13
+     ]
+    }
+   },
+   "drawOrder": [
+    "cape",
+    "upperArmR",
+    "forearmR",
+    "thighR",
+    "shinR",
+    "torso",
+    "hip",
+    "thighL",
+    "shinL",
+    "head",
+    "upperArmL",
+    "weapon",
+    "forearmL"
+   ],
+   "poses": {
+    "guard": {
+     "root": [
+      0,
+      11.1
+     ],
+     "hip": 4,
+     "torso": 8,
+     "head": -12,
+     "upperArmL": -26,
+     "forearmL": -70,
+     "weapon": 58,
+     "thighL": -38,
+     "shinL": 38,
+     "thighR": 26,
+     "shinR": 2,
+     "cape": 12,
+     "upperArmR": -38.9,
+     "forearmR": -41.2
+    }
+   }
+  },
+  "quyensu": {
+   "name": "Quyền sư",
+   "color": "#ffa424",
+   "height": 305,
+   "preview": "chars/quyensu/guard.svg",
+   "portrait": "portraits/quyensu.svg",
+   "fx": {
+    "slash": "fx/slash-quyensu.svg",
+    "wave": "fx/wave-quyensu.svg"
+   },
+   "parts": {
+    "hip": {
+     "id": "hip",
+     "file": "chars/quyensu/hip.svg",
+     "parent": null,
+     "attach": [
+      0,
+      -153
+     ],
+     "length": 0,
+     "z": 6,
+     "size": [
+      58,
+      47
+     ],
+     "pivot": [
+      29,
+      22
+     ]
+    },
+    "torso": {
+     "id": "torso",
+     "file": "chars/quyensu/torso.svg",
+     "parent": "hip",
+     "attach": [
+      0,
+      -10
+     ],
+     "length": 86,
+     "z": 5,
+     "size": [
+      75,
+      103
+     ],
+     "pivot": [
+      37,
+      93
+     ]
+    },
+    "head": {
+     "id": "head",
+     "file": "chars/quyensu/head.svg",
+     "parent": "torso",
+     "attach": [
+      3,
+      -81
+     ],
+     "length": 55,
+     "z": 9,
+     "size": [
+      68,
+      70
+     ],
+     "pivot": [
+      41,
+      62
+     ]
+    },
+    "upperArmL": {
+     "id": "upperArmL",
+     "file": "chars/quyensu/upperArm.svg",
+     "parent": "torso",
+     "attach": [
+      7,
+      -77
+     ],
+     "length": 56,
+     "z": 10,
+     "size": [
+      43,
+      80
+     ],
+     "pivot": [
+      21,
+      13
+     ]
+    },
+    "upperArmR": {
+     "id": "upperArmR",
+     "file": "chars/quyensu/upperArmBack.svg",
+     "parent": "torso",
+     "attach": [
+      -12,
+      -79
+     ],
+     "length": 56,
+     "z": 1,
+     "size": [
+      43,
+      80
+     ],
+     "pivot": [
+      21,
+      13
+     ]
+    },
+    "forearmL": {
+     "id": "forearmL",
+     "file": "chars/quyensu/forearm.svg",
+     "parent": "upperArmL",
+     "attach": [
+      0,
+      56
+     ],
+     "length": 57,
+     "points": {
+      "grip": [
+       1,
+       56
+      ]
+     },
+     "z": 11,
+     "size": [
+      33,
+      88
+     ],
+     "pivot": [
+      16,
+      11
+     ]
+    },
+    "forearmR": {
+     "id": "forearmR",
+     "file": "chars/quyensu/forearmBack.svg",
+     "parent": "upperArmR",
+     "attach": [
+      0,
+      56
+     ],
+     "length": 57,
+     "points": {
+      "grip": [
+       1,
+       56
+      ]
+     },
+     "z": 2,
+     "size": [
+      33,
+      88
+     ],
+     "pivot": [
+      16,
+      11
+     ]
+    },
+    "thighL": {
+     "id": "thighL",
+     "file": "chars/quyensu/thigh.svg",
+     "parent": "hip",
+     "attach": [
+      6,
+      12
+     ],
+     "length": 70,
+     "z": 7,
+     "size": [
+      46,
+      98
+     ],
+     "pivot": [
+      23,
+      15
+     ]
+    },
+    "thighR": {
+     "id": "thighR",
+     "file": "chars/quyensu/thighBack.svg",
+     "parent": "hip",
+     "attach": [
+      -6,
+      10
+     ],
+     "length": 70,
+     "z": 3,
+     "size": [
+      46,
+      98
+     ],
+     "pivot": [
+      23,
+      15
+     ]
+    },
+    "shinL": {
+     "id": "shinL",
+     "file": "chars/quyensu/shin.svg",
+     "parent": "thighL",
+     "attach": [
+      0,
+      70
+     ],
+     "length": 62,
+     "z": 8,
+     "size": [
+      50,
+      85
+     ],
+     "pivot": [
+      18,
+      10
+     ]
+    },
+    "shinR": {
+     "id": "shinR",
+     "file": "chars/quyensu/shinBack.svg",
+     "parent": "thighR",
+     "attach": [
+      0,
+      70
+     ],
+     "length": 62,
+     "z": 4,
+     "size": [
+      50,
+      85
+     ],
+     "pivot": [
+      18,
+      10
+     ]
+    },
+    "sash": {
+     "id": "sash",
+     "file": "chars/quyensu/sash.svg",
+     "parent": "hip",
+     "attach": [
+      -16,
+      -8
+     ],
+     "z": 0,
+     "size": [
+      50,
+      88
+     ],
+     "pivot": [
+      38,
+      9
+     ]
+    }
+   },
+   "drawOrder": [
+    "sash",
+    "upperArmR",
+    "forearmR",
+    "thighR",
+    "shinR",
+    "torso",
+    "hip",
+    "thighL",
+    "shinL",
+    "head",
+    "upperArmL",
+    "forearmL"
+   ],
+   "poses": {
+    "guard": {
+     "root": [
+      0,
+      11.8
+     ],
+     "hip": 4,
+     "torso": 8,
+     "head": -10,
+     "upperArmL": -44,
+     "forearmL": -100,
+     "upperArmR": -28,
+     "forearmR": -118,
+     "thighL": -38,
+     "shinL": 36,
+     "thighR": 27,
+     "shinR": 1,
+     "sash": 14
+    }
+   }
+  },
+  "thuongthu": {
+   "name": "Thương thủ",
+   "color": "#33d6ff",
+   "height": 305,
+   "preview": "chars/thuongthu/guard.svg",
+   "portrait": "portraits/thuongthu.svg",
+   "fx": {
+    "slash": "fx/slash-thuongthu.svg",
+    "wave": "fx/wave-thuongthu.svg"
+   },
+   "parts": {
+    "hip": {
+     "id": "hip",
+     "file": "chars/thuongthu/hip.svg",
+     "parent": null,
+     "attach": [
+      0,
+      -153
+     ],
+     "length": 0,
+     "z": 6,
+     "size": [
+      60,
+      59
+     ],
+     "pivot": [
+      30,
+      19
+     ]
+    },
+    "torso": {
+     "id": "torso",
+     "file": "chars/thuongthu/torso.svg",
+     "parent": "hip",
+     "attach": [
+      0,
+      -10
+     ],
+     "length": 86,
+     "z": 5,
+     "size": [
+      69,
+      103
+     ],
+     "pivot": [
+      34,
+      93
+     ]
+    },
+    "head": {
+     "id": "head",
+     "file": "chars/thuongthu/head.svg",
+     "parent": "torso",
+     "attach": [
+      3,
+      -81
+     ],
+     "length": 55,
+     "z": 9,
+     "size": [
+      92,
+      81
+     ],
+     "pivot": [
+      45,
+      73
+     ]
+    },
+    "upperArmL": {
+     "id": "upperArmL",
+     "file": "chars/thuongthu/upperArm.svg",
+     "parent": "torso",
+     "attach": [
+      7,
+      -77
+     ],
+     "length": 56,
+     "z": 10,
+     "size": [
+      46,
+      87
+     ],
+     "pivot": [
+      23,
+      20
+     ]
+    },
+    "upperArmR": {
+     "id": "upperArmR",
+     "file": "chars/thuongthu/upperArmBack.svg",
+     "parent": "torso",
+     "attach": [
+      -12,
+      -79
+     ],
+     "length": 56,
+     "z": 1,
+     "size": [
+      46,
+      87
+     ],
+     "pivot": [
+      23,
+      20
+     ]
+    },
+    "forearmL": {
+     "id": "forearmL",
+     "file": "chars/thuongthu/forearm.svg",
+     "parent": "upperArmL",
+     "attach": [
+      0,
+      56
+     ],
+     "length": 57,
+     "points": {
+      "grip": [
+       1,
+       56
+      ]
+     },
+     "z": 12,
+     "size": [
+      31,
+      84
+     ],
+     "pivot": [
+      15,
+      10
+     ]
+    },
+    "forearmR": {
+     "id": "forearmR",
+     "file": "chars/thuongthu/forearmBack.svg",
+     "parent": "upperArmR",
+     "attach": [
+      0,
+      56
+     ],
+     "length": 57,
+     "points": {
+      "grip": [
+       1,
+       56
+      ]
+     },
+     "z": 2,
+     "size": [
+      31,
+      84
+     ],
+     "pivot": [
+      15,
+      10
+     ]
+    },
+    "thighL": {
+     "id": "thighL",
+     "file": "chars/thuongthu/thigh.svg",
+     "parent": "hip",
+     "attach": [
+      6,
+      12
+     ],
+     "length": 70,
+     "z": 7,
+     "size": [
+      44,
+      97
+     ],
+     "pivot": [
+      22,
+      14
+     ]
+    },
+    "thighR": {
+     "id": "thighR",
+     "file": "chars/thuongthu/thighBack.svg",
+     "parent": "hip",
+     "attach": [
+      -6,
+      10
+     ],
+     "length": 70,
+     "z": 3,
+     "size": [
+      44,
+      97
+     ],
+     "pivot": [
+      22,
+      14
+     ]
+    },
+    "shinL": {
+     "id": "shinL",
+     "file": "chars/thuongthu/shin.svg",
+     "parent": "thighL",
+     "attach": [
+      0,
+      70
+     ],
+     "length": 62,
+     "z": 8,
+     "size": [
+      49,
+      86
+     ],
+     "pivot": [
+      16,
+      11
+     ]
+    },
+    "shinR": {
+     "id": "shinR",
+     "file": "chars/thuongthu/shinBack.svg",
+     "parent": "thighR",
+     "attach": [
+      0,
+      70
+     ],
+     "length": 62,
+     "z": 4,
+     "size": [
+      49,
+      86
+     ],
+     "pivot": [
+      16,
+      11
+     ]
+    },
+    "weapon": {
+     "id": "weapon",
+     "file": "chars/thuongthu/spear.svg",
+     "parent": "forearmL",
+     "attach": [
+      1,
+      56
+     ],
+     "points": {
+      "grip": [
+       0,
+       0
+      ],
+      "grip2": [
+       -62,
+       0
+      ],
+      "tip": [
+       168,
+       0
+      ],
+      "butt": [
+       -156,
+       0
+      ]
+     },
+     "z": 11,
+     "size": [
+      340,
+      57
+     ],
+     "pivot": [
+      164,
+      15
+     ]
+    },
+    "scarf": {
+     "id": "scarf",
+     "file": "chars/thuongthu/scarf.svg",
+     "parent": "torso",
+     "attach": [
+      -4,
+      -84
+     ],
+     "z": 0,
+     "size": [
+      171,
+      58
+     ],
+     "pivot": [
+      160,
+      18
+     ]
+    }
+   },
+   "drawOrder": [
+    "scarf",
+    "upperArmR",
+    "forearmR",
+    "thighR",
+    "shinR",
+    "torso",
+    "hip",
+    "thighL",
+    "shinL",
+    "head",
+    "upperArmL",
+    "weapon",
+    "forearmL"
+   ],
+   "poses": {
+    "guard": {
+     "root": [
+      0,
+      10.5
+     ],
+     "hip": 4,
+     "torso": 6,
+     "head": -8,
+     "upperArmL": -30,
+     "forearmL": -56,
+     "weapon": 70,
+     "thighL": -36,
+     "shinL": 34,
+     "thighR": 26,
+     "shinR": 0,
+     "scarf": -6,
+     "upperArmR": 10.8,
+     "forearmR": -83.7
+    }
+   }
+  },
+  "ninja": {
+   "name": "Ninja song đao",
+   "color": "#b06bff",
+   "height": 305,
+   "preview": "chars/ninja/guard.svg",
+   "portrait": "portraits/ninja.svg",
+   "fx": {
+    "slash": "fx/slash-ninja.svg",
+    "wave": "fx/wave-ninja.svg"
+   },
+   "parts": {
+    "hip": {
+     "id": "hip",
+     "file": "chars/ninja/hip.svg",
+     "parent": null,
+     "attach": [
+      0,
+      -153
+     ],
+     "length": 0,
+     "z": 7,
+     "size": [
+      54,
+      44
+     ],
+     "pivot": [
+      27,
+      19
+     ]
+    },
+    "torso": {
+     "id": "torso",
+     "file": "chars/ninja/torso.svg",
+     "parent": "hip",
+     "attach": [
+      0,
+      -10
+     ],
+     "length": 86,
+     "z": 6,
+     "size": [
+      65,
+      103
+     ],
+     "pivot": [
+      32,
+      93
+     ]
+    },
+    "head": {
+     "id": "head",
+     "file": "chars/ninja/head.svg",
+     "parent": "torso",
+     "attach": [
+      3,
+      -81
+     ],
+     "length": 55,
+     "z": 10,
+     "size": [
+      59,
+      72
+     ],
+     "pivot": [
+      33,
+      64
+     ]
+    },
+    "upperArmL": {
+     "id": "upperArmL",
+     "file": "chars/ninja/upperArm.svg",
+     "parent": "torso",
+     "attach": [
+      7,
+      -77
+     ],
+     "length": 56,
+     "z": 11,
+     "size": [
+      35,
+      79
+     ],
+     "pivot": [
+      17,
+      12
+     ]
+    },
+    "upperArmR": {
+     "id": "upperArmR",
+     "file": "chars/ninja/upperArmBack.svg",
+     "parent": "torso",
+     "attach": [
+      -12,
+      -79
+     ],
+     "length": 56,
+     "z": 1,
+     "size": [
+      35,
+      79
+     ],
+     "pivot": [
+      17,
+      12
+     ]
+    },
+    "forearmL": {
+     "id": "forearmL",
+     "file": "chars/ninja/forearm.svg",
+     "parent": "upperArmL",
+     "attach": [
+      0,
+      56
+     ],
+     "length": 57,
+     "points": {
+      "grip": [
+       1,
+       56
+      ]
+     },
+     "z": 13,
+     "size": [
+      31,
+      84
+     ],
+     "pivot": [
+      15,
+      10
+     ]
+    },
+    "forearmR": {
+     "id": "forearmR",
+     "file": "chars/ninja/forearmBack.svg",
+     "parent": "upperArmR",
+     "attach": [
+      0,
+      56
+     ],
+     "length": 57,
+     "points": {
+      "grip": [
+       1,
+       56
+      ]
+     },
+     "z": 3,
+     "size": [
+      31,
+      84
+     ],
+     "pivot": [
+      15,
+      10
+     ]
+    },
+    "thighL": {
+     "id": "thighL",
+     "file": "chars/ninja/thigh.svg",
+     "parent": "hip",
+     "attach": [
+      6,
+      12
+     ],
+     "length": 70,
+     "z": 8,
+     "size": [
+      40,
+      96
+     ],
+     "pivot": [
+      20,
+      14
+     ]
+    },
+    "thighR": {
+     "id": "thighR",
+     "file": "chars/ninja/thighBack.svg",
+     "parent": "hip",
+     "attach": [
+      -6,
+      10
+     ],
+     "length": 70,
+     "z": 4,
+     "size": [
+      40,
+      96
+     ],
+     "pivot": [
+      20,
+      14
+     ]
+    },
+    "shinL": {
+     "id": "shinL",
+     "file": "chars/ninja/shin.svg",
+     "parent": "thighL",
+     "attach": [
+      0,
+      70
+     ],
+     "length": 62,
+     "z": 9,
+     "size": [
+      48,
+      86
+     ],
+     "pivot": [
+      15,
+      11
+     ]
+    },
+    "shinR": {
+     "id": "shinR",
+     "file": "chars/ninja/shinBack.svg",
+     "parent": "thighR",
+     "attach": [
+      0,
+      70
+     ],
+     "length": 62,
+     "z": 5,
+     "size": [
+      48,
+      86
+     ],
+     "pivot": [
+      15,
+      11
+     ]
+    },
+    "weaponL": {
+     "id": "weaponL",
+     "file": "chars/ninja/dao.svg",
+     "parent": "forearmL",
+     "attach": [
+      1,
+      56
+     ],
+     "points": {
+      "grip": [
+       0,
+       0
+      ],
+      "tip": [
+       86,
+       0
+      ]
+     },
+     "z": 12,
+     "size": [
+      112,
+      26
+     ],
+     "pivot": [
+      20,
+      13
+     ]
+    },
+    "weaponR": {
+     "id": "weaponR",
+     "file": "chars/ninja/dao.svg",
+     "parent": "forearmR",
+     "attach": [
+      1,
+      56
+     ],
+     "points": {
+      "grip": [
+       0,
+       0
+      ],
+      "tip": [
+       86,
+       0
+      ]
+     },
+     "z": 2,
+     "size": [
+      112,
+      26
+     ],
+     "pivot": [
+      20,
+      13
+     ]
+    },
+    "tails": {
+     "id": "tails",
+     "file": "chars/ninja/tails.svg",
+     "parent": "head",
+     "attach": [
+      -20,
+      -40
+     ],
+     "z": 0,
+     "size": [
+      104,
+      47
+     ],
+     "pivot": [
+      95,
+      10
+     ]
+    }
+   },
+   "drawOrder": [
+    "tails",
+    "upperArmR",
+    "weaponR",
+    "forearmR",
+    "thighR",
+    "shinR",
+    "torso",
+    "hip",
+    "thighL",
+    "shinL",
+    "head",
+    "upperArmL",
+    "weaponL",
+    "forearmL"
+   ],
+   "poses": {
+    "guard": {
+     "root": [
+      0,
+      12.8
+     ],
+     "hip": 6,
+     "torso": 14,
+     "head": -16,
+     "upperArmL": -50,
+     "forearmL": -60,
+     "weaponL": 70,
+     "upperArmR": 6,
+     "forearmR": -112,
+     "weaponR": 32,
+     "thighL": -44,
+     "shinL": 46,
+     "thighR": 26,
+     "shinR": 0,
+     "tails": 10
+    }
+   }
+  }
+ }
+}
