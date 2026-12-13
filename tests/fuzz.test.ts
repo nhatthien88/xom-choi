@@ -37,8 +37,8 @@ class Bot {
   }
 }
 
-const KINDS = ["sync", "choose", "seg", "clear", "undo", "pass", "play", "roll", "move", "place", "pay", "yes", "no", "pick", "ready", "vote", "bet", "done", "rate", "x"];
-const FIELDS = ["id", "h", "q", "r", "f", "n", "cards", "word", "p", "c", "w", "s", "hearts", "tag", "on"];
+const KINDS = ["sync", "choose", "seg", "clear", "undo", "pass", "play", "roll", "move", "place", "pay", "yes", "no", "pick", "ready", "vote", "bet", "done", "rate", "hit", "stand", "reveal", "x"];
+const FIELDS = ["id", "h", "q", "r", "f", "n", "cards", "word", "p", "c", "w", "s", "hearts", "tag", "on", "all"];
 const WORDS = ["con mèo", "mèo con", "hoa hồng", "hồng hào", "a", "bầu cua tôm cá", "anh em", "em út"];
 
 describe("garbage from clients", () => {

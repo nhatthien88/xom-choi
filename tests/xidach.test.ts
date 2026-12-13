@@ -1,0 +1,175 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { C2S, RoomInfo, S2C } from "../shared/protocol.ts";
+import { BET_MS, compare, createXiDach, DEALER_MS, kind, PLAY_MS, points, settle, SHOW_MS, START_CHIPS, type XiDachView } from "../server/games/xidach.ts";
+import type { Host } from "../server/games/types.ts";
+import { Lobby } from "../server/rooms.ts";
+
+// "As" = ace of spades, "10h" = ten of hearts. Ranks A..K = 0..12, suits s c d h.
+const R = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+const card = (s: string) => R.indexOf(s.slice(0, -1)) * 4 + "scdh".indexOf(s.slice(-1));
+const h = (s: string) => s.split(" ").map(card);
+
+class Bot {
+  room!: RoomInfo;
+  view!: XiDachView;
+  errors: string[] = [];
+  session: { message(m: C2S): void; close(): void };
+  constructor(readonly lobby: Lobby, readonly name: string, readonly token = `token-${name}`) {
+    this.session = lobby.connect({ send: (m) => this.on(m), close: () => {} });
+  }
+  on(m: S2C) {
+    if (m.t === "room") this.room = m.room;
+    else if (m.t === "state") this.view = m.view;
+    else if (m.t === "err") this.errors.push(m.msg);
+  }
+  send(m: C2S) {
+    this.session.message(m);
+  }
+  act(a: unknown) {
+    this.send({ t: "act", a });
+  }
+  get id() {
+    return this.room.you;
+  }
+  get seat() {
+    return this.view.seats.find((s) => s.id === this.id)!;
+  }
+}
+
+function table(n: number) {
+  const lobby = new Lobby();
+  const host = new Bot(lobby, "P0");
+  host.send({ t: "create", name: "P0", token: host.token });
+  const bots = [host];
+  for (let i = 1; i < n; i++) {
+    const b = new Bot(lobby, `P${i}`);
+    b.send({ t: "join", name: b.name, token: b.token, code: host.room.code });
+    bots.push(b);
+  }
+  host.send({ t: "pick", game: "xidach" });
+  host.send({ t: "start" });
+  return { bots, host };
+}
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+describe("xì dách rules", () => {
+  it("counts aces 1/10/11 with 2 cards, 1/10 with 3, 1 with 4–5", () => {
+    expect(points(h("As 9h"))).toBe(20);
+    expect(points(h("As 5h"))).toBe(16);
+    expect(points(h("As Kh"))).toBe(21);
+    expect(points(h("As Ah"))).toBe(21);
+    expect(points(h("As 5h 6d"))).toBe(21);
+    expect(points(h("As 5h 9d"))).toBe(15);
+    expect(points(h("As 2h 3d 4c"))).toBe(10);
+    expect(points(h("Kh Qd 5s"))).toBe(25);
+  });
+
+  it("names the hands", () => {
+    expect(kind(h("As Ah"))).toBe("xiban");
+    expect(kind(h("Js Ah"))).toBe("xidach");
+    expect(kind(h("10s Ah"))).toBe("xidach");
+    expect(kind(h("9s Ah"))).toBe("normal");
+    expect(kind(h("2s 3h 4d 5c 6s"))).toBe("ngulinh");
+    expect(kind(h("2s 3h 4d 5c Ks"))).toBe("quac");
+    expect(kind(h("Ks 5h"))).toBe("non");
+    expect(kind(h("Ks 9h 5d"))).toBe("quac");
+  });
+
+  it("compares hands against the dealer and pays specials double", () => {
+    expect(compare(h("As Ah"), h("Js Ah"))).toBe(1);
+    expect(compare(h("Js Ah"), h("Qs Ad"))).toBe(0);
+    expect(compare(h("2s 3h 4d 5c 6s"), h("Ks Qh"))).toBe(1);
+    expect(compare(h("2s 3h 4d 5c 6s"), h("2h 3s 4c 5d 7s"))).toBe(1);
+    expect(compare(h("Ks 9h"), h("Ks 8h"))).toBe(1);
+    expect(compare(h("Ks 8h"), h("Kd 8d"))).toBe(0);
+    expect(compare(h("Ks 8h 9d"), h("Kd Qd 5s"))).toBe(0);
+    expect(compare(h("Ks 8h 9d"), h("Kd 7d"))).toBe(-1);
+    expect(compare(h("Ks 7h"), h("Kd Qd 5s"))).toBe(1);
+    expect(settle(h("Js Ah"), h("Ks 7h"), 50)).toBe(100);
+    expect(settle(h("Ks 7h"), h("Js Ah"), 50)).toBe(-100);
+    expect(settle(h("Ks 9h"), h("Ks 7h"), 50)).toBe(50);
+    expect(settle(h("Ks 6h"), h("Ks 7h"), 50)).toBe(-50);
+  });
+});
+
+describe("xì dách game", () => {
+  it("plays a fixed deck: no non standing, bets settle on a flip", () => {
+    // An rng near 1 leaves the deck unshuffled, so cards come off the top: K♥ K♦ K♣ K♠ Q♥ …
+    const host: Host = { update() {}, emit() {}, say() {}, online: () => true, finish() {}, rng: () => 0.9999 };
+    const g = createXiDach([{ id: "a", name: "A" }, { id: "b", name: "B" }], host);
+    const v = () => g.view("b") as XiDachView;
+    expect(v()).toMatchObject({ phase: "bet", dealer: "a", round: 1, rounds: 4 });
+    expect(() => g.act("a", { k: "bet", n: 10 })).toThrow("Nhà cái không đặt cược.");
+    expect(() => g.act("b", { k: "bet", n: 2000 })).toThrow("Bạn không đủ chip.");
+    g.act("b", { k: "bet", n: 100 });
+    g.act("b", { k: "ready" });
+    expect(v()).toMatchObject({ phase: "play", turn: "b" });
+    expect(v().seats[1].cards).toEqual([card("Kh"), card("Kc")]);
+    // b cannot see the dealer's cards yet.
+    expect(v().seats[0].cards).toEqual([null, null]);
+    expect(() => g.act("a", { k: "hit" })).toThrow("Chưa tới lượt bạn.");
+    g.act("b", { k: "stand" });
+    expect(v()).toMatchObject({ phase: "dealer", turn: "a" });
+    expect(() => g.act("b", { k: "reveal", id: "b" })).toThrow("Chỉ nhà cái mới được lật bài.");
+    g.act("a", { k: "reveal", id: "b" });
+    expect(v().phase).toBe("show");
+    expect(v().seats[0].cards).toEqual([card("Kd"), card("Ks")]);
+    expect(v().seats[1].delta).toBe(0);
+    vi.advanceTimersByTime(SHOW_MS);
+    expect(v()).toMatchObject({ phase: "bet", dealer: "b", round: 2 });
+  });
+
+  it("hides face-down cards, rotates the dealer, keeps chips balanced and ends", () => {
+    const { bots, host } = table(4);
+    for (let round = 1; round <= 8; round++) {
+      const dealer = host.view.dealer;
+      expect(dealer).toBe(host.view.order[(round - 1) % 4]);
+      for (const b of bots) if (b.id !== dealer) {
+        b.act({ k: "bet", n: 10 });
+        b.act({ k: "ready" });
+      }
+      for (let guard = 0; guard < 40 && (host.view.phase === "play" || host.view.phase === "dealer"); guard++) {
+        const turn = bots.find((b) => b.id === host.view.turn)!;
+        for (const b of bots) {
+          for (const s of b.view.seats) {
+            if (s.id === b.id || s.done) continue;
+            if (s.id === dealer && b.view.seats.some((o) => o.done && o.id !== dealer && o.kind !== "xiban" && o.kind !== "xidach")) continue;
+            expect(s.cards.every((c) => c === null)).toBe(true);
+            expect(s.kind).toBeUndefined();
+          }
+        }
+        const me = turn.seat;
+        const pts = me.points!;
+        if (pts < 16 && me.cards.length < 5) {
+          if (turn.id !== dealer) {
+            turn.act({ k: "stand" });
+            expect(turn.errors.at(-1)).toMatch("non");
+          }
+          turn.act({ k: "hit" });
+        } else if (turn.id === dealer) {
+          const first = turn.view.seats.find((s) => s.id !== dealer && !s.done);
+          if (first) turn.act({ k: "reveal", id: first.id });
+          if (turn.view.phase === "dealer") turn.act({ k: "reveal", all: true });
+        } else turn.act({ k: "stand" });
+      }
+      const v = host.view;
+      expect(v.phase).toBe("show");
+      expect(v.seats.every((s) => s.cards.every((c) => c !== null))).toBe(true);
+      expect(v.seats.reduce((s, x) => s + (x.delta ?? 0), 0)).toBe(0);
+      expect(Object.values(v.chips).reduce((s, c) => s + c, 0)).toBe(4 * START_CHIPS);
+      vi.advanceTimersByTime(SHOW_MS);
+    }
+    expect(host.room.playing).toBe(false);
+    expect(host.view.phase).toBe("over");
+    expect(host.view.result).toHaveLength(4);
+  });
+
+  it("runs to the end on timers alone", () => {
+    const { host } = table(3);
+    vi.advanceTimersByTime(6 * (BET_MS + 2 * PLAY_MS + DEALER_MS + SHOW_MS));
+    expect(host.room.playing).toBe(false);
+    expect(Object.values(host.view.chips).reduce((s, c) => s + c, 0)).toBe(3 * START_CHIPS);
+  });
+});
