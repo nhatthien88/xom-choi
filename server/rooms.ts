@@ -247,7 +247,8 @@ export class Room {
     if (this.playing) return;
     const info = GAMES.find((g) => g.id === this.gameId)!;
     const ready = this.players.filter((x) => x.conn);
-    if (ready.length < (info.minHumans ?? info.min)) throw new Error(`${info.name} cần ít nhất ${info.min} người.`);
+    const min = info.minHumans ?? info.min;
+    if (ready.length < min) throw new Error(`${info.name} cần ít nhất ${min} người.`);
     if (ready.length > info.max) throw new Error(`${info.name} chỉ chơi tối đa ${info.max} người.`);
     const bots = this.game?.bots?.();
     this.game?.dispose();

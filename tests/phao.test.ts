@@ -473,6 +473,24 @@ describe("Bắn pháo — người máy", () => {
     expect(() => g.game.act("p0", { k: "removeBot", id: "p1" })).toThrow();
   });
 
+  it("moves bots between teams when a person switches side, without chat spam", () => {
+    const g = makeGame(2, { autoBegin: false });
+    g.game.act("p0", { k: "addBot", level: "easy" });
+    g.game.act("p0", { k: "addBot", level: "normal" });
+    g.game.act("p0", { k: "removeBot", id: g.view().players[3].id });
+    g.game.act("p0", { k: "addBot", level: "normal" });
+    expect(g.said).toEqual([]);
+    g.game.act("p0", { k: "mode", mode: "duo" });
+    const teams = () => Object.fromEntries(g.view().players.map((p) => [p.id, p.team]));
+    expect(teams()).toMatchObject({ p0: "A", p1: "B" });
+    g.game.act("p1", { k: "team", team: "A" });
+    const t = teams();
+    expect(t.p0).toBe("A");
+    expect(t.p1).toBe("A");
+    expect(Object.values(t).filter((x) => x === "A")).toHaveLength(2);
+    expect(Object.values(t).filter((x) => x === "B")).toHaveLength(2);
+  });
+
   it("needs 2 players to begin; alone the setup timeout brings in a bot", () => {
     const g = makeGame(1, { autoBegin: false });
     g.game.act("p0", { k: "char", charId: "phaothu" });

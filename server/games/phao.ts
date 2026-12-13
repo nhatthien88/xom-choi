@@ -557,6 +557,7 @@ export class PhaoGame implements Game {
         if (this.mode !== "duo") throw new Error("Chỉ chọn đội ở chế độ đôi.");
         if (a.team !== "A" && a.team !== "B") throw new Error("Đội không hợp lệ.");
         p.team = a.team;
+        this.balanceBotTeams();
         this.host.update();
         return;
       }
@@ -564,8 +565,7 @@ export class PhaoGame implements Game {
         if (!this.isHost(p.id)) throw new Error("Chỉ chủ phòng mới thêm máy được.");
         if (!isBotLevel(a.level)) throw new Error("Mức máy không hợp lệ.");
         if (this.players.length >= PHAO_MAX_PLAYERS) throw new Error(`Bắn pháo chỉ có ${PHAO_MAX_PLAYERS} ghế.`);
-        const b = this.addBot(a.level);
-        this.host.say(`Chủ phòng thêm ${b.name}.`);
+        this.addBot(a.level);
         this.host.update();
         return;
       }
@@ -575,7 +575,6 @@ export class PhaoGame implements Game {
         if (!b) throw new Error("Không có máy này.");
         this.players = this.players.filter((x) => x !== b);
         if (this.mode === "duo") this.mode = "solo";
-        this.host.say(`Chủ phòng bỏ ${b.name}.`);
         this.host.update();
         return;
       }
@@ -784,6 +783,7 @@ export class PhaoGame implements Game {
         return false;
       }
     };
+    const stillMyTurn = () => this.phase === "turn" && this.turnId === me.id;
 
     let straightUlt = false;
     if (me.rage >= 100) {
@@ -794,10 +794,12 @@ export class PhaoGame implements Game {
       } else {
         tryAct({ k: "ult" });
       }
+      if (!stillMyTurn()) return;
     }
     if (level !== "easy") {
       if (me.hp <= me.maxHp * 0.55 && me.cooldowns.heal === 0) tryAct({ k: "item", item: "heal" });
       else if (!straightUlt && me.cooldowns.power === 0 && rng() < (level === "hard" ? 0.8 : 0.4)) tryAct({ k: "item", item: "power" });
+      if (!stillMyTurn()) return;
     }
 
     // A steady rng gives the exact solution; the spread comes from the level below.
@@ -807,7 +809,7 @@ export class PhaoGame implements Game {
     const spec = CHARS[me.charId!];
     const angle = Math.round(clamp(aim.angle + noise() * spread.angle, spec.minAngle, spec.maxAngle));
     const power = Math.round(clamp(aim.power + noise() * spread.power, 5, 100));
-    if (!tryAct({ k: "fire", angle, power, facing: aim.facing }) && this.phase === "turn" && this.turnId === me.id) this.endTurn(me, 80);
+    if (!tryAct({ k: "fire", angle, power, facing: aim.facing }) && stillMyTurn()) this.endTurn(me, 80);
   }
 
   private actMove(p: PlayerState, a: any): void {
