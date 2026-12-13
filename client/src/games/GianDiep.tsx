@@ -169,7 +169,7 @@ export function GianDiep({ view, room, me }: GameProps<GianView>) {
       {!over && seated && (
         <p className={`gian-prompt ${targets.length ? "gian-prompt-act" : ""}`}>
           {view.phase === "final"
-            ? myFinal ? `Bạn nghi ${who(myFinal)}. Có thể đổi trước khi hết giờ.` : "Chạm vào người bạn nghi là gián điệp."
+            ? myFinal ? `Bạn nghi ${who(myFinal)}. Có thể đổi cho tới khi đủ phiếu.` : "Chạm vào người bạn nghi là gián điệp."
             : accusing ? "Chạm vào người bạn muốn tố cáo." : myTurn ? turn !== me ? `${who(turn)} đang vắng, bạn hỏi thay: chạm vào một người.` : "Tới lượt bạn hỏi: chạm vào một người rồi hỏi trong khung chat." : view.ask.to === me ? "Bạn đang được hỏi, trả lời trong khung chat." : view.phase === "play" ? "Nghe kỹ câu hỏi và câu trả lời trong chat." : ""}
         </p>
       )}
