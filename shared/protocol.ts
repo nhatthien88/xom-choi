@@ -1,4 +1,4 @@
-export type GameId = "draw" | "tienlen" | "cangua" | "gianhdat" | "typhu" | "masoi" | "baucua" | "noitu" | "vechung" | "nuoithu" | "duathu" | "phao" | "bom" | "bong" | "sansap" | "gian" | "xidach";
+export type GameId = "draw" | "tienlen" | "cangua" | "gianhdat" | "typhu" | "masoi" | "baucua" | "noitu" | "vechung" | "nuoithu" | "duathu" | "phao" | "bom" | "bong" | "sansap" | "gian" | "xidach" | "vodai";
 
 export interface GameInfo {
   id: GameId;
@@ -30,6 +30,7 @@ export const GAMES: GameInfo[] = [
   { id: "sansap", name: "Sàn sập", min: 2, max: 8, desc: "4–5 tầng sàn lục giác, chạm chân vào ô nào ô đó sáng trắng rồi sập. Nhảy lò cò để tiết kiệm sàn, rơi khỏi tầng cuối là thua. Ai trụ lại cuối cùng thì thắng vòng." },
   { id: "gian", name: "Gián điệp", min: 3, max: 8, desc: "Ai cũng biết mình đang ở đâu, trừ gián điệp. Hỏi qua hỏi lại để lật mặt kẻ giả danh, còn gián điệp thì nghe ngóng để đoán ra địa điểm." },
   { id: "xidach", name: "Xì dách", min: 2, max: 6, desc: "Xì dách kiểu Việt: cái xoay vòng, rút tới 5 lá, dưới 16 là non, quá 21 là quắc. Xì bàn, xì dách thắng ngay, ngũ linh ăn gấp đôi. Cược chip ảo, ai nhiều chip nhất thì thắng." },
+  { id: "vodai", name: "Võ đài", min: 2, max: 8, desc: "Đối kháng 1v1 nhìn ngang: 4 võ sĩ bóng đen, đỡ đòn, phản đòn, combo, kỹ năng và tuyệt chiêu. Phòng đông thì người thắng ở lại, người khác xếp hàng thách đấu. Chơi bằng bàn phím trên máy tính." },
 ];
 
 export const VISIBLE_GAMES = GAMES.filter((g) => !g.hidden);

@@ -30,6 +30,8 @@ export interface Game {
   chat?(pid: string, text: string): "pass" | "block";
   /** A player came back or dropped. */
   presence?(): void;
+  /** Host stopped the game early: finish with the current result if the game keeps one. */
+  stop?(): void;
   dispose(): void;
   /** Computer players to bring into the next round of the same game. */
   bots?(): BotSeat[];
