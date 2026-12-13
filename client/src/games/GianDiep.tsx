@@ -106,7 +106,7 @@ export function GianDiep({ view, room, me }: GameProps<GianView>) {
       </div>
 
       {view.me && (
-        <div className={`gian-card gian-me ${hidden ? "gian-me-hidden" : spy ? "gian-me-spy" : ""}`} onClick={() => setHidden(!hidden)} role="button" aria-label={hidden ? "Hiện thẻ" : "Che thẻ"}>
+        <div className={`gian-card gian-me ${hidden ? "gian-me-hidden" : spy ? "gian-me-spy" : ""}`} onClick={() => setHidden(!hidden)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setHidden(!hidden))} tabIndex={0} role="button" aria-label={hidden ? "Hiện thẻ" : "Che thẻ"}>
           {hidden ? (
             <strong>Thẻ của bạn đang úp — chạm để xem</strong>
           ) : spy ? (
