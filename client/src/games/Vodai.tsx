@@ -331,7 +331,7 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
   const roomRef = useRef(room);
   roomRef.current = room;
   const meIdx = view.fighters.indexOf(me);
-  const netKey = `${view.fighters.join(",")}|${meIdx}|${view.match}`;
+  const netKey = `${view.fighters.join(",")}|${meIdx}|${view.match}|${view.result ? "end" : ""}`;
   const vnet = useMemo(() => new VodaiNet(meIdx, (a) => net.send({ t: "act", a })), [netKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [snapAt, setSnapAt] = useState(() => performance.now());
   const isHost = room.host === me;
