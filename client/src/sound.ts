@@ -201,6 +201,9 @@ function set(patch: Partial<Settings>) {
   subs.forEach((f) => f());
 }
 
+/** Âm thanh chung đang bật (để các trò có âm riêng cũng tắt theo). */
+export const soundOn = () => settings.on && settings.vol > 0;
+
 export const sound = {
   toggle: () => set({ on: !settings.on }),
   setVolume: (vol: number) => set({ vol: Math.min(1, Math.max(0, vol)), on: vol > 0 ? true : settings.on }),
