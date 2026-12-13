@@ -12,6 +12,7 @@ import { BomIcon } from "./games/Bom.tsx";
 import { BongIcon } from "./games/Bong.tsx";
 import { SanSapIcon } from "./games/SanSap.tsx";
 import { GianDiepIcon } from "./games/GianDiep.tsx";
+import { XiDachIcon } from "./games/XiDach.tsx";
 import { net, useNet } from "./net.ts";
 
 export const COLORS = ["#ff5a4e", "#2f80ed", "#f5a623", "#17a673", "#9b51e0", "#e84393", "#00a8b5", "#8d6e63"];
@@ -117,6 +118,7 @@ export function GameIcon({ id }: { id: GameId }) {
         {id === "bong" && <BongIcon />}
         {id === "sansap" && <SanSapIcon />}
         {id === "gian" && <GianDiepIcon />}
+        {id === "xidach" && <XiDachIcon />}
       </svg>
     </div>
   );

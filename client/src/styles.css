@@ -100,6 +100,7 @@ input.need { box-shadow: 0 0 0 3px var(--red); }
 .gcard .quick { justify-self: start; margin-top: 6px; background: var(--yellow); }
 .pubtoggle.on { background: var(--green); color: #fff; }
 .g-gian .icon { background: #e3dcff; }
+.g-xidach .icon { background: #c8f0d8; }
 
 /* Room */
 .room { height: 100%; display: flex; flex-direction: column; }
