@@ -216,7 +216,10 @@ export class Room {
         return this.start();
       case "end":
         if (!isHost || !this.game) return;
-        if (this.playing) this.say("Chủ phòng đã dừng ván chơi.");
+        if (this.playing) {
+          this.say("Chủ phòng đã dừng ván chơi.");
+          this.game.stop?.();
+        }
         return this.toLobby();
       case "leave":
         return this.leave(p);

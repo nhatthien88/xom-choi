@@ -93,6 +93,8 @@ interface Fx {
   f?: number;
 }
 
+const GHOST_MAX = 14;
+
 interface Ghost {
   cv: HTMLCanvasElement;
   x: number;
@@ -215,9 +217,11 @@ function drawStage(g: CanvasRenderingContext2D, stage: StageId, camX: number, S:
 function Portrait({ c }: { c: CharId }) {
   const [, setN] = useState(0);
   useEffect(() => {
-    if (ART.portrait[c]) return;
-    const id = window.setInterval(() => ART.portrait[c] && setN((n) => n + 1), 300);
-    return () => window.clearInterval(id);
+    let alive = true;
+    loadArt().then(() => alive && setN((n) => n + 1));
+    return () => {
+      alive = false;
+    };
   }, [c]);
   const src = ART.portrait[c];
   return src ? <img className="vd-portrait" src={src} alt={CHARS[c].name} draggable={false} /> : <div className="vd-portrait" />;
@@ -324,6 +328,8 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
   const cvRef = useRef<HTMLCanvasElement>(null);
   const viewRef = useRef(view);
   viewRef.current = view;
+  const roomRef = useRef(room);
+  roomRef.current = room;
   const meIdx = view.fighters.indexOf(me);
   const netKey = `${view.fighters.join(",")}|${meIdx}|${view.match}`;
   const vnet = useMemo(() => new VodaiNet(meIdx, (a) => net.send({ t: "act", a })), [netKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -333,6 +339,10 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
   useEffect(() => {
     loadArt();
   }, []);
+
+  useEffect(() => {
+    if (view.phase === "pick") vnet.releaseAll();
+  }, [view.phase, vnet]);
 
   useEffect(() => {
     vnet.onSnap(view.snap, performance.now());
@@ -345,7 +355,7 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
     const down = (e: KeyboardEvent) => {
       if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       const b = KEYS[e.code];
-      if (!b) return;
+      if (!b || viewRef.current.phase === "pick") return;
       e.preventDefault();
       if (!e.repeat) vnet.press(b);
     };
@@ -372,6 +382,9 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
     const fs: [FState, FState] = [newFState(), newFState()];
     const fx: Fx[] = [];
     const ghosts: Ghost[] = [];
+    const ghostPool = Array.from({ length: GHOST_MAX }, () => document.createElement("canvas"));
+    let ghostN = 0;
+    const timers: number[] = [];
     const banners: Banner[] = [];
     let shake = 0;
     let flash = 0;
@@ -477,16 +490,16 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
       }
       if (e.k === "go") banner("ĐẤU!", "#ffe066", 900, undefined, true);
       else if (e.k === "round") roundBanner(e.info, v);
-      else if (e.k === "match") banner(`${nameOf(room, e.id)} THẮNG TRẬN`, colorFor(e.win), 4000, "Người thắng ở lại võ đài");
+      else if (e.k === "match") banner(`${nameOf(roomRef.current, e.id)} THẮNG TRẬN`, colorFor(e.win), 4000, "Người thắng ở lại võ đài");
     });
 
     const roundBanner = (info: RoundInfo, v: VodaiView) => {
       if (info.why === "time") banner("HẾT GIỜ", "#fff", 1500);
-      const who = info.win === -1 ? "" : nameOf(room, v.fighters[info.win]);
-      setTimeout(() => {
+      const who = info.win === -1 ? "" : nameOf(roomRef.current, v.fighters[info.win]);
+      timers.push(window.setTimeout(() => {
         if (info.win === -1) banner("HÒA", "#ddd", 1800);
         else banner(`${who} thắng hiệp`, colorFor(info.win), 1800, info.perfect ? "TUYỆT ĐỐI!" : undefined);
-      }, info.why === "ko" ? 1600 : 1200);
+      }, info.why === "ko" ? 1600 : 1200));
     };
 
     let lastPhase = "";
@@ -557,16 +570,22 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
       // Bóng mờ khi lướt / dùng kỹ năng.
       if ((f.s === "dash" || (mv && mv.sk !== undefined)) && now - st.ghostAt > 45) {
         st.ghostAt = now;
-        const gc = document.createElement("canvas");
-        gc.width = Math.ceil(ow / 2);
-        gc.height = Math.ceil(oh / 2);
+        const gc = ghostPool[ghostN++ % GHOST_MAX];
+        const gw = Math.ceil(ow / 2);
+        const gh = Math.ceil(oh / 2);
+        if (gc.width !== gw || gc.height !== gh) {
+          gc.width = gw;
+          gc.height = gh;
+        }
         const gg = gc.getContext("2d")!;
+        gg.globalCompositeOperation = "source-over";
+        gg.clearRect(0, 0, gw, gh);
         gg.drawImage(oc, 0, 0, gc.width, gc.height);
         gg.globalCompositeOperation = "source-in";
         gg.fillStyle = color;
         gg.fillRect(0, 0, gc.width, gc.height);
         ghosts.push({ cv: gc, x, y, f: f.f, t0: now, w: ow, h: oh, ox: OX * k2, oy: OY * k2 });
-        if (ghosts.length > 14) ghosts.shift();
+        if (ghosts.length > GHOST_MAX) ghosts.shift();
       }
       // Vệt chém.
       if (mv) {
@@ -874,7 +893,7 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
         g.fillStyle = "#fff";
         g.strokeStyle = "rgba(0,0,0,.7)";
         g.lineWidth = 3 * u;
-        const nm = `${nameOf(room, v.fighters[i])} · ${CHARS[f.c].name}`;
+        const nm = `${nameOf(roomRef.current, v.fighters[i])} · ${CHARS[f.c].name}`;
         const nx = i ? x0 + barW : x0;
         g.strokeText(nm, nx, top + barH + 20 * u);
         g.fillText(nm, nx, top + barH + 20 * u);
@@ -1097,10 +1116,11 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      for (const id of timers) window.clearTimeout(id);
       off();
       vnet.onEvents = () => {};
     };
-  }, [vnet, room, meIdx]);
+  }, [vnet, meIdx]);
 
   if (view.result) return <Result result={view.result} room={room} me={me} />;
   const queue = view.queue;
@@ -1111,7 +1131,8 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
       <div className="vd-screen">
         <canvas ref={cvRef} className="vd-canvas" tabIndex={0} />
         {view.phase === "pick" && <PickScreen view={view} room={room} me={me} snapAt={snapAt} />}
-        {meIdx < 0 && view.phase !== "pick" && <div className="vd-tag">Đang xem{myPos >= 0 ? ` · bạn thứ ${myPos + 1} trong hàng chờ` : ""}</div>}
+        {view.waiting && <div className="vd-tag">Đang chờ đối thủ vào lại…</div>}
+        {meIdx < 0 && view.phase !== "pick" && !view.waiting && <div className="vd-tag">Đang xem{myPos >= 0 ? ` · bạn thứ ${myPos + 1} trong hàng chờ` : ""}</div>}
       </div>
       <div className="vd-bar">
         <div className="vd-keys">

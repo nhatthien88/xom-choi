@@ -1,7 +1,9 @@
 (async () => {
-  const M = await (await fetch("manifest.json")).json();
+  // Art nằm trong client/public/vodai; mở trang qua server tĩnh chạy ở gốc repo (vd. `npx serve .`).
+  const BASE = "../../client/public/vodai/";
+  const M = await (await fetch(BASE + "manifest.json")).json();
   const imgs = {};
-  const load = (src) => imgs[src] || (imgs[src] = new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; }));
+  const load = (src) => imgs[src] || (imgs[src] = new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = BASE + src; }));
   const $ = (id) => document.getElementById(id);
   const opt = { bones: false, anim: true, flip: false };
   for (const k of Object.keys(opt)) $(k).onchange = (e) => { opt[k] = e.target.checked; };
@@ -52,18 +54,18 @@
     const card = document.createElement("div"); card.className = "card";
     const c = document.createElement("canvas"); c.width = 440; c.height = 380;
     card.append(c);
-    card.insertAdjacentHTML("beforeend", `<b style="color:${ch.color}">${ch.name}</b><small>${id} · ${Object.keys(ch.parts).length} bộ phận · <a href="${ch.preview}" style="color:#8790a6">guard.svg</a></small>`);
+    card.insertAdjacentHTML("beforeend", `<b style="color:${ch.color}">${ch.name}</b><small>${id} · ${Object.keys(ch.parts).length} bộ phận · <a href="${BASE + ch.preview}" style="color:#8790a6">guard.svg</a></small>`);
     $("chars").append(card);
     return [id, c];
   });
 
   for (const [id, ch] of chars) {
     const card = document.createElement("div"); card.className = "card parts"; card.style.maxWidth = "560px";
-    card.innerHTML = `<b style="color:${ch.color}">${ch.name}</b><br>` + [...new Set(Object.values(ch.parts).map((p) => p.file))].map((f) => `<img src="${f}" title="${f}">`).join("");
+    card.innerHTML = `<b style="color:${ch.color}">${ch.name}</b><br>` + [...new Set(Object.values(ch.parts).map((p) => p.file))].map((f) => `<img src="${BASE + f}" title="${f}">`).join("");
     $("parts").append(card);
   }
 
-  for (const [, ch] of chars) $("portraits").insertAdjacentHTML("beforeend", `<div class="card"><img src="${ch.portrait}" width="200" height="267"><small>${ch.name}</small></div>`);
+  for (const [, ch] of chars) $("portraits").insertAdjacentHTML("beforeend", `<div class="card"><img src="${BASE + ch.portrait}" width="200" height="267"><small>${ch.name}</small></div>`);
 
   const stageCanvases = [];
   for (const [sid, st] of Object.entries(M.stages)) {
@@ -76,7 +78,7 @@
   }
 
   const fxFiles = [...M.fx.hitspark.frames, M.fx.block.file, ...M.fx.dust.frames, M.fx.ko.file, ...chars.flatMap(([, ch]) => [ch.fx.slash, ch.fx.wave])];
-  for (const f of fxFiles) $("fx").insertAdjacentHTML("beforeend", `<div class="card"><img src="${f}"><small>${f.replace("fx/", "")}</small></div>`);
+  for (const f of fxFiles) $("fx").insertAdjacentHTML("beforeend", `<div class="card"><img src="${BASE + f}"><small>${f.replace("fx/", "")}</small></div>`);
 
   function frame(ms) {
     const t = ms / 1000;

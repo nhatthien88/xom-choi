@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ranked } from "../shared/protocol.ts";
 import type { Host } from "../server/games/types.ts";
+import { VodaiNet } from "../client/src/games/vodai-net.ts";
 import { INTRO_MS, KO_MS, OVER_MS, PICKED_MS, ROUND_MS, VodaiGame } from "../server/games/vodai.ts";
 import {
   B_BLOCK,
@@ -397,5 +398,33 @@ describe("Võ đài — hiệp và trận", () => {
     g.act("a", { k: "stop" });
     expect(h.out?.[0]).toMatchObject({ id: "a", points: 1 });
     g.dispose();
+  });
+});
+
+describe("Võ đài — gửi input", () => {
+  it("bấm/thả 100 lần trong 1 giây vẫn gửi không quá 32 gói", () => {
+    const sent: { h: number }[] = [];
+    const n = new VodaiNet(0, (a) => sent.push(a as { h: number }));
+    for (let k = 0; k < 100; k++) {
+      if (k % 2) n.release(B_L);
+      else n.press(B_L);
+      n.advance(k * 10, 10);
+    }
+    expect(sent.length).toBeGreaterThan(10);
+    expect(sent.length).toBeLessThanOrEqual(32);
+  });
+
+  it("giữ phím 2 giây không đổi thì gửi lại định kỳ", () => {
+    const sent: { h: number }[] = [];
+    const n = new VodaiNet(0, (a) => sent.push(a as { h: number }));
+    n.press(B_RIGHT);
+    for (let ms = 0; ms < 2000; ms += 16) n.advance(ms, 16);
+    expect(sent.length).toBeGreaterThanOrEqual(7);
+    expect(sent.every((x) => x.h & B_RIGHT)).toBe(true);
+    const before = sent.length;
+    n.release(B_RIGHT);
+    for (let ms = 2000; ms < 3000; ms += 16) n.advance(ms, 16);
+    expect(sent.length).toBe(before + 1);
+    expect(sent.at(-1)!.h).toBe(0);
   });
 });

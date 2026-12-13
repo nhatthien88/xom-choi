@@ -86,6 +86,8 @@ export interface VodaiView {
   match: number;
   /** Người thắng trận vừa xong (0/1). */
   matchWin: -1 | 0 | 1;
+  /** Hết trận nhưng chưa có đối thủ online để đấu tiếp. */
+  waiting: boolean;
   snap: VodaiSnap;
   result?: Ranked[];
 }
@@ -137,6 +139,7 @@ export class VodaiGame implements Game {
   private loop: ReturnType<typeof setInterval> | null = null;
   private anchor = 0;
   private disposed = false;
+  waiting = false;
 
   constructor(
     seats: Seat[],
@@ -173,6 +176,7 @@ export class VodaiGame implements Game {
       rounds: this.rounds.map((r) => ({ ...r })),
       match: this.match,
       matchWin: this.matchWin,
+      waiting: this.waiting,
       snap: this.snap([]),
       result: this.result,
     };
@@ -243,6 +247,7 @@ export class VodaiGame implements Game {
 
   /** Bắt đầu trận mới giữa hai người trong `fighters`. */
   private newMatch(first = false) {
+    this.waiting = false;
     this.phase = "pick";
     this.phaseEnd = this.now + PICK_MS;
     this.round = 1;
@@ -430,6 +435,10 @@ export class VodaiGame implements Game {
     // Không còn ai để đấu thì chờ, tránh thắng xử thua liên tục người đã rời.
     if (!next && !this.host.online(lose)) {
       this.phaseEnd = this.now + 1000;
+      if (!this.waiting) {
+        this.waiting = true;
+        this.host.update();
+      }
       return;
     }
     if (next) {
@@ -439,6 +448,11 @@ export class VodaiGame implements Game {
     }
     this.newMatch();
     this.host.update();
+  }
+
+  /** Chủ phòng dừng ván từ thanh trên: vẫn tính kết quả. */
+  stop() {
+    this.end();
   }
 
   private end() {

@@ -122,10 +122,13 @@ export const ART: {
 } = { stages: {}, fx: {}, charFx: {}, portrait: {} };
 
 /** Tải manifest art (nếu có) để vẽ bằng ảnh thay cho khối tạm. */
-export function loadArt(base = "/vodai/") {
-  if (artReady) return;
+let artPromise: Promise<void> | null = null;
+
+/** Tải manifest + ảnh một lần; gọi lại trả về cùng promise. */
+export function loadArt(base = "/vodai/"): Promise<void> {
+  if (artPromise) return artPromise;
   artBase = base;
-  fetch(`${base}manifest.json`)
+  artPromise = fetch(`${base}manifest.json`)
     .then((r) => (r.ok ? r.json() : null))
     .then((m) => {
       if (!m?.characters) return;
@@ -155,6 +158,7 @@ export function loadArt(base = "/vodai/") {
       artReady = true;
     })
     .catch(() => {});
+  return artPromise;
 }
 
 // ---------- Dáng ----------

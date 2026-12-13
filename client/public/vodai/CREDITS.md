@@ -7,4 +7,4 @@ Toàn bộ file trong thư mục này là SVG do dự án Xóm Chơi tự vẽ (
 - `portraits/<id>.svg` — chân dung màn chọn nhân vật (300×400).
 - `stages/<id>/{far,mid,near}.svg` — 3 sàn đấu 1600×900 (voduong, rungtruc, benthuyen), `near` vẽ trước nhân vật.
 - `fx/` — hit-spark (3 khung), đỡ đòn, bụi tiếp đất (2 khung), vệt chém + sóng tuyệt chiêu theo màu nhân vật, chữ K.O.
-- `gallery.html` — xem toàn bộ art, ráp rig trực tiếp từ manifest (mở `/vodai/gallery.html`).
+- `tools/vodai-gallery/gallery.html` (ngoài thư mục public) — xem toàn bộ art, ráp rig trực tiếp từ manifest. Chạy `npx serve .` ở gốc repo rồi mở `/tools/vodai-gallery/gallery.html`.

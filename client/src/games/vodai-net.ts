@@ -10,7 +10,9 @@ const HIST = 240;
 /** Lệch quá chừng này (đv) thì nhảy thẳng thay vì trộn. */
 const SNAP_DIST = 160;
 /** Gửi input cách nhau tối thiểu (để không vượt giới hạn hành động của phòng). */
-const SEND_GAP = 24;
+const SEND_GAP = 32;
+/** Giữ phím mà không đổi thì gửi lại định kỳ, để server tự hồi phục nếu một gói bị bỏ. */
+const RESEND_MS = 250;
 
 interface Hist {
   lt: number;
@@ -159,7 +161,9 @@ export class VodaiNet {
     const s = this.snap;
     const me = this.meIdx;
     let mine: Input = { h: this.sentH, p: 0 };
-    if (me >= 0 && (this.held !== this.sentH || this.latch) && now - this.lastSend >= SEND_GAP) {
+    const changed = this.held !== this.sentH || this.latch;
+    const resend = this.held !== 0 && now - this.lastSend >= RESEND_MS;
+    if (me >= 0 && (changed || resend) && now - this.lastSend >= SEND_GAP) {
       this.seq++;
       mine = { h: this.held | this.latch, p: this.latch };
       this.send({ k: "in", h: mine.h, p: mine.p, seq: this.seq });
