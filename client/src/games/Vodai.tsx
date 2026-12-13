@@ -366,7 +366,8 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
 
   // Vòng vẽ.
   useEffect(() => {
-    const cv = cvRef.current!;
+    const cv = cvRef.current;
+    if (!cv) return;
     const g = cv.getContext("2d")!;
     const fs: [FState, FState] = [newFState(), newFState()];
     const fx: Fx[] = [];
