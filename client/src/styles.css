@@ -99,6 +99,7 @@ input.need { box-shadow: 0 0 0 3px var(--red); }
 .gcard .waiting { font-size: 12px; font-weight: 700; color: #fff; background: var(--green); border-radius: 99px; padding: 1px 8px; }
 .gcard .quick { justify-self: start; margin-top: 6px; background: var(--yellow); }
 .pubtoggle.on { background: var(--green); color: #fff; }
+.g-gian .icon { background: #e3dcff; }
 
 /* Room */
 .room { height: 100%; display: flex; flex-direction: column; }
