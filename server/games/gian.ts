@@ -254,9 +254,10 @@ export const createGian: Factory = (seats, host) => {
         case "ask": {
           if (phase !== "play") throw new Error("Bây giờ chưa hỏi được.");
           const turn = ask.to ?? ask.from;
-          if (pid !== turn) throw new Error("Chưa tới lượt bạn hỏi.");
+          // Whoever holds the turn has left: anyone may pick up the questioning.
+          if (pid !== turn && host.online(turn)) throw new Error("Chưa tới lượt bạn hỏi.");
           if (!order.includes(a.id) || a.id === pid) throw new Error("Không hỏi người này được.");
-          if (ask.to && a.id === ask.from && order.length > 2) throw new Error("Không được hỏi ngược lại người vừa hỏi bạn.");
+          if (pid === turn && ask.to && a.id === ask.from && order.length > 2) throw new Error("Không được hỏi ngược lại người vừa hỏi bạn.");
           ask = { from: pid, to: a.id };
           asks.push({ from: pid, to: a.id });
           if (asks.length > 50) asks.shift();

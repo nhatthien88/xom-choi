@@ -65,7 +65,8 @@ export function GianDiep({ view, room, me }: GameProps<GianView>) {
   }
 
   const turn = view.ask.to ?? view.ask.from;
-  const myTurn = view.phase === "play" && seated && turn === me;
+  const turnAway = !room.players.find((p) => p.id === turn)?.online;
+  const myTurn = view.phase === "play" && seated && (turn === me || turnAway);
   const canAccuse = view.phase === "play" && seated && !view.accused.includes(me);
   const accusing = mode === "accuse" && canAccuse;
   const vote = view.vote;
@@ -83,7 +84,7 @@ export function GianDiep({ view, room, me }: GameProps<GianView>) {
       setMode("ask");
     };
   } else if (myTurn) {
-    targets = view.order.filter((id) => id !== me && !(view.ask.to && id === view.ask.from && view.order.length > 2));
+    targets = view.order.filter((id) => id !== me && !(turn === me && view.ask.to && id === view.ask.from && view.order.length > 2));
     send = (id) => net.act({ k: "ask", id });
   }
 
@@ -169,7 +170,7 @@ export function GianDiep({ view, room, me }: GameProps<GianView>) {
         <p className={`gian-prompt ${targets.length ? "gian-prompt-act" : ""}`}>
           {view.phase === "final"
             ? myFinal ? `Bạn nghi ${who(myFinal)}. Có thể đổi trước khi hết giờ.` : "Chạm vào người bạn nghi là gián điệp."
-            : accusing ? "Chạm vào người bạn muốn tố cáo." : myTurn ? "Tới lượt bạn hỏi: chạm vào một người rồi hỏi trong khung chat." : view.ask.to === me ? "Bạn đang được hỏi, trả lời trong khung chat." : view.phase === "play" ? "Nghe kỹ câu hỏi và câu trả lời trong chat." : ""}
+            : accusing ? "Chạm vào người bạn muốn tố cáo." : myTurn ? turn !== me ? `${who(turn)} đang vắng, bạn hỏi thay: chạm vào một người.` : "Tới lượt bạn hỏi: chạm vào một người rồi hỏi trong khung chat." : view.ask.to === me ? "Bạn đang được hỏi, trả lời trong khung chat." : view.phase === "play" ? "Nghe kỹ câu hỏi và câu trả lời trong chat." : ""}
         </p>
       )}
 

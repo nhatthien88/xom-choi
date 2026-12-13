@@ -167,6 +167,9 @@ describe("gián điệp in a room", () => {
     other.act({ k: "ask", id: third.id });
     expect(host.view.ask).toEqual({ from: other.id, to: third.id });
     expect(host.view.asks).toHaveLength(2);
+    third.session.close();
+    first.act({ k: "ask", id: other.id });
+    expect(host.view.ask).toEqual({ from: first.id, to: other.id });
   });
 
   it("catches the spy with a majority vote and scores the accuser", () => {
