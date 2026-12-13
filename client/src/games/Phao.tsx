@@ -20,7 +20,7 @@ import {
 import type { PhaoPlayerView, PhaoView, ProjectilePath } from "../../../server/games/phao.ts";
 import { type GameProps, Result, useSecondsLeft } from "../common.tsx";
 import { net } from "../net.ts";
-import { sfx, sfxAt } from "../sound.ts";
+import { cancelSfx, sfx, sfxAt } from "../sound.ts";
 import { CHAR_ART, FX, MAP_ART } from "./phao-art.ts";
 import "./phao.css";
 import { bgScale, img, renderDpr, whenLoaded } from "./sprite.ts";
@@ -328,6 +328,7 @@ function PhaoBattle({ view, room, me }: GameProps<PhaoView>) {
       for (const p of view.shot.paths) if (p.hit) sfxAt("explode", p.startMs + p.durMs);
     }
   }, [view.shot?.seq]);
+  useEffect(() => () => cancelSfx(), []);
 
   // Track heal events
   useEffect(() => {

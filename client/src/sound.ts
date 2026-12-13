@@ -31,11 +31,26 @@ const MAX_VOICES = 6;
 /** Khoảng cách tối thiểu (ms) giữa hai lần phát cùng một âm, tránh dồn dập. */
 const GAP: Partial<Record<Sfx, number>> = { crack: 70, tick: 60, kick: 60, card: 80, jump: 120, fall: 120, explode: 60, chat: 1500, pass: 100 };
 
-const store = typeof localStorage !== "undefined" ? localStorage : null;
+function safeGet(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSet(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* chế độ riêng tư / bị chặn bộ nhớ: chỉ không lưu được cài đặt */
+  }
+}
+
 let settings: Settings = (() => {
-  const raw = store?.getItem("xc-vol");
+  const raw = safeGet("xc-vol");
   const vol = Number(raw);
-  return { on: store?.getItem("xc-sound") !== "0", vol: raw != null && Number.isFinite(vol) ? Math.min(1, Math.max(0, vol)) : 0.6 };
+  return { on: safeGet("xc-sound") !== "0", vol: raw != null && Number.isFinite(vol) ? Math.min(1, Math.max(0, vol)) : 0.6 };
 })();
 const subs = new Set<() => void>();
 
@@ -77,7 +92,12 @@ function unlock() {
 if (typeof window !== "undefined") {
   const once = () => {
     unlock();
-    if (ctx && ctx.state !== "suspended") ["pointerdown", "touchend", "keydown"].forEach((e) => window.removeEventListener(e, once, true));
+    ctx
+      ?.resume()
+      .then(() => {
+        if (ctx?.state === "running") ["pointerdown", "touchend", "keydown"].forEach((e) => window.removeEventListener(e, once, true));
+      })
+      .catch(() => {});
   };
   ["pointerdown", "touchend", "keydown"].forEach((e) => window.addEventListener(e, once, true));
 }
@@ -176,10 +196,24 @@ export function sfx(name: Sfx) {
   }
 }
 
-/** Phát sau `ms` mili giây (ví dụ tiếng nổ khi đạn chạm đất). */
-export function sfxAt(name: Sfx, ms: number) {
-  if (ms <= 0) return sfx(name);
-  window.setTimeout(() => sfx(name), ms);
+const pending = new Set<number>();
+
+/** Phát sau `ms` mili giây (ví dụ tiếng nổ khi đạn chạm đất). Trả về id để hủy bằng `cancelSfx`. */
+export function sfxAt(name: Sfx, ms: number): number {
+  const id = window.setTimeout(() => {
+    pending.delete(id);
+    sfx(name);
+  }, Math.max(0, ms));
+  pending.add(id);
+  return id;
+}
+
+/** Hủy một âm đã hẹn, hoặc mọi âm đang chờ nếu không truyền id. */
+export function cancelSfx(id?: number) {
+  for (const h of id === undefined ? [...pending] : [id]) {
+    clearTimeout(h);
+    pending.delete(h);
+  }
 }
 
 let lastTick = 0;
@@ -195,8 +229,8 @@ export function fuseTick(left: number, max: number) {
 
 function set(patch: Partial<Settings>) {
   settings = { ...settings, ...patch };
-  store?.setItem("xc-sound", settings.on ? "1" : "0");
-  store?.setItem("xc-vol", String(settings.vol));
+  safeSet("xc-sound", settings.on ? "1" : "0");
+  safeSet("xc-vol", String(settings.vol));
   applyVol();
   subs.forEach((f) => f());
 }

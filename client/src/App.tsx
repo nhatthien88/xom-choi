@@ -17,7 +17,7 @@ import { Bom } from "./games/Bom.tsx";
 import { Bong } from "./games/Bong.tsx";
 import { SanSap } from "./games/SanSap.tsx";
 import { net, useNet } from "./net.ts";
-import { sfx, sound, useSound } from "./sound.ts";
+import { cancelSfx, sfx, sound, useSound } from "./sound.ts";
 
 const BOARDS: Record<GameId, React.ComponentType<GameProps<any>>> = { draw: Draw, tienlen: TienLen, cangua: CaNgua, gianhdat: GianhDat, typhu: TyPhu, masoi: MaSoi, baucua: BauCua, noitu: NoiTu, vechung: VeChung, nuoithu: NuoiThu, duathu: DuaThu, phao: Phao, bom: Bom, bong: Bong, sansap: SanSap };
 
@@ -216,13 +216,17 @@ function useRoomSounds() {
     sfx(mine.points >= best ? "win" : "lose");
   }, [hasResult]);
 
+  // Tin mới từ gói "chat" được nối vào cuối mảng cũ (tin cuối trước đó vẫn là cùng object);
+  // gói "history" (lúc vào phòng / nối lại) thay cả mảng nên không kêu.
   const last = chat.at(-1);
-  const lastId = useRef(last?.id ?? 0);
+  const prevLast = useRef(last);
   useEffect(() => {
-    if (!last || last.id <= lastId.current) return;
-    lastId.current = last.id;
-    if (last.kind === "user" && last.from !== room?.you && !document.hasFocus()) sfx("chat");
-  }, [last?.id]);
+    const appended = !!prevLast.current && chat.at(-2) === prevLast.current;
+    prevLast.current = last;
+    if (appended && last && last.kind === "user" && last.from !== room?.you && !document.hasFocus()) sfx("chat");
+  }, [last]);
+
+  useEffect(() => () => cancelSfx(), []);
 }
 
 function SoundButton() {

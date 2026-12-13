@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TienLenView } from "../../../shared/protocol.ts";
 import { COLORS, type GameProps, nameOf, Result, TurnBar } from "../common.tsx";
 import { net } from "../net.ts";
@@ -25,8 +25,15 @@ export function TienLen({ view, room, me }: GameProps<TienLenView>) {
   const myTurn = view.turn === me && !view.result;
   useEffect(() => setSel((s) => s.filter((c) => view.hand.includes(c))), [view.hand]);
   const pileKey = view.pile?.cards.join();
-  useEffect(() => void (pileKey && sfx("card")), [pileKey]);
-  useEffect(() => void (view.passed.length && sfx("skip")), [view.passed.length]);
+  const seen = useRef({ pileKey, passed: view.passed.length });
+  useEffect(() => {
+    if (pileKey !== seen.current.pileKey && pileKey) sfx("card");
+    seen.current.pileKey = pileKey;
+  }, [pileKey]);
+  useEffect(() => {
+    if (view.passed.length > seen.current.passed) sfx("skip");
+    seen.current.passed = view.passed.length;
+  }, [view.passed.length]);
   const toggle = (c: number) => setSel((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
   const others = view.order.filter((id) => id !== me);
 
