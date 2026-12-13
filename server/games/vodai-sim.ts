@@ -1210,7 +1210,7 @@ export function stepWorld(w: World, inp: Input[]): SimEvent[] {
     if (p.x < WALL_L - 100 || p.x > WALL_R + 100) p.life = 0;
   }
   separate(w);
-  resolve(w, ev);
+  if (!w.lock) resolve(w, ev);
   w.pr = w.pr.filter((p) => p.life > 0);
   faceEachOther(w);
   return ev;
