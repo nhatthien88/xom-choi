@@ -383,6 +383,43 @@ describe("Võ đài — hiệp và trận", () => {
     g.dispose();
   });
 
+  it("người thắng rời lúc hết trận: người thua giữ phía của mình, người chờ vào đánh", () => {
+    const h = new FakeHost();
+    const g = new VodaiGame(seats(4), h);
+    lockIn(g);
+    koRound(g, 1);
+    for (let k = 0; k < ticks(INTRO_MS) + 2; k++) g.step();
+    koRound(g, 1);
+    expect(g.phase).toBe("over");
+    h.off.add("b");
+    for (let k = 0; k < ticks(OVER_MS) + 2; k++) g.step();
+    expect(g.phase).toBe("pick");
+    expect(g.fighters).toEqual(["a", "c"]);
+    expect(g.queue).toEqual(["d", "b"]);
+    g.dispose();
+  });
+
+  it("cả hai người đánh rời mà chỉ còn 1 người chờ thì giữ người đó trong hàng chờ tới khi đủ người", () => {
+    const h = new FakeHost();
+    const g = new VodaiGame(seats(4), h);
+    lockIn(g);
+    koRound(g, 1);
+    for (let k = 0; k < ticks(INTRO_MS) + 2; k++) g.step();
+    koRound(g, 1);
+    h.off.add("a");
+    h.off.add("b");
+    h.off.add("d");
+    for (let k = 0; k < ticks(OVER_MS) + ticks(3000); k++) g.step();
+    expect(g.phase).toBe("over");
+    expect(g.queue).toEqual(["c", "d"]);
+    h.off.delete("d");
+    for (let k = 0; k < ticks(1500); k++) g.step();
+    expect(g.phase).toBe("pick");
+    expect(new Set(g.fighters)).toEqual(new Set(["c", "d"]));
+    expect(new Set(g.queue)).toEqual(new Set(["a", "b"]));
+    g.dispose();
+  });
+
   it("người đánh rời đi lúc chọn nhân vật thì người chờ lên thay; chủ phòng kết thúc thì xếp hạng theo số trận thắng", () => {
     const h = new FakeHost();
     const g = new VodaiGame(seats(3), h);
