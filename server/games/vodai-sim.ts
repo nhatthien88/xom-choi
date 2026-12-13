@@ -198,6 +198,8 @@ export interface Proj {
   bst: number;
   kb: number;
   kd: number;
+  /** Chiêu đã phóng ra đạn (khóa trong `moves`). */
+  m: string;
   n: number;
   lt: number;
   t: number;
@@ -855,6 +857,7 @@ function updateAttack(w: World, i: 0 | 1, press: number, h: number, ev: SimEvent
       bst: pd.bst,
       kb: pd.kb,
       kd: pd.kd ? 1 : 0,
+      m: f.mv,
       n: 0,
       lt: 99,
       t: 0,
@@ -1105,7 +1108,7 @@ function resolve(w: World, ev: SimEvent[]) {
     p.n++;
     p.lt = 0;
     const last = p.n >= p.hits;
-    const mv = moveOf(w.f[p.o]) ?? CHARS[w.f[p.o].c].moves.s1;
+    const mv = CHARS[w.f[p.o].c].moves[p.m] ?? CHARS[w.f[p.o].c].moves.s1;
     srcs.push({
       a: p.o,
       mv: { ...mv, name: mv.name, fx: p.k },
