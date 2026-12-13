@@ -5,6 +5,8 @@ export interface GameInfo {
   name: string;
   min: number;
   max: number;
+  /** Fewer real people may start when the game can fill seats with computer players. */
+  minHumans?: number;
   desc: string;
   /** Kept in the code but not offered to players. */
   hidden?: boolean;
@@ -22,7 +24,7 @@ export const GAMES: GameInfo[] = [
   { id: "vechung", name: "Vẽ chung", min: 2, max: 4, desc: "Mỗi người vẽ một phần của cùng một bức tranh mà không thấy phần của người kia. Hết giờ ghép lại xem ra con gì.", hidden: true },
   { id: "nuoithu", name: "Nuôi thú chung", min: 2, max: 4, desc: "Cả phòng cùng chăm một bé thú: cho ăn, tắm, chơi cùng. Chăm khéo thì bé lớn nhanh, đây là trò hợp tác.", hidden: true },
   { id: "duathu", name: "Đua thú", min: 2, max: 8, desc: "Mỗi người một bé thú, bấm đúng nhịp để chạy thật nhanh về đích.", hidden: true },
-  { id: "phao", name: "Bắn pháo", min: 2, max: 4, desc: "Canh góc, canh gió, giữ lực để bắn pháo phá địa hình và hạ đối thủ. Chơi đơn hoặc đôi 2v2 với 6 nhân vật." },
+  { id: "phao", name: "Bắn pháo", min: 2, max: 4, minHumans: 1, desc: "Canh góc, canh gió, giữ lực để bắn pháo phá địa hình và hạ đối thủ. Chơi đơn hoặc đôi 2v2 với 6 nhân vật, thiếu người thì thêm máy." },
   { id: "bom", name: "Chuyền bom", min: 2, max: 5, desc: "Cầm bom thì chạy đuổi chạm người khác để chuyền đi. Ngòi hết thì nổ, càng về cuối bom càng nhanh nổ. Ai sống sót cuối cùng thì thắng." },
   { id: "bong", name: "Bóng đá mini", min: 2, max: 6, desc: "Bóng đá thời gian thực 1v1, 2v2, 3v3: chạy, dắt bóng, giữ nút để sút mạnh. Hết giờ hòa thì đá bàn thắng vàng." },
   { id: "sansap", name: "Sàn sập", min: 2, max: 8, desc: "4–5 tầng sàn lục giác, chạm chân vào ô nào ô đó sáng trắng rồi sập. Nhảy lò cò để tiết kiệm sàn, rơi khỏi tầng cuối là thua. Ai trụ lại cuối cùng thì thắng vòng." },

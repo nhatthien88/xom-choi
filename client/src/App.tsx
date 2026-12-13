@@ -180,7 +180,8 @@ function LobbyPanel({ room }: { room: RoomInfo }) {
   const isHost = room.host === room.you;
   const info = GAMES.find((g) => g.id === room.game)!;
   const n = room.players.filter((p) => p.online).length;
-  const fits = n >= info.min && n <= info.max;
+  const min = info.minHumans ?? info.min;
+  const fits = n >= min && n <= info.max;
   return (
     <div className="lobby">
       <h2>{isHost ? "Chọn trò chơi" : "Chủ phòng đang chọn trò"}</h2>
@@ -202,7 +203,7 @@ function LobbyPanel({ room }: { room: RoomInfo }) {
         ) : (
           <p className="muted">Chờ chủ phòng bắt đầu {info.name}.</p>
         )}
-        {!fits && <p className="muted">{n < info.min ? `Cần ít nhất ${info.min} người. Gửi mã ${room.code} cho bạn bè nhé.` : `Trò này chỉ chơi tối đa ${info.max} người.`}</p>}
+        {!fits && <p className="muted">{n < min ? `Cần ít nhất ${min} người. Gửi mã ${room.code} cho bạn bè nhé.` : `Trò này chỉ chơi tối đa ${info.max} người.`}</p>}
       </div>
     </div>
   );

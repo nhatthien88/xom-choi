@@ -1,4 +1,5 @@
 import type { Ranked } from "../../shared/protocol.ts";
+import type { BotSeat } from "./bots.ts";
 
 export interface Seat {
   id: string;
@@ -30,9 +31,12 @@ export interface Game {
   /** A player came back or dropped. */
   presence?(): void;
   dispose(): void;
+  /** Computer players to bring into the next round of the same game. */
+  bots?(): BotSeat[];
 }
 
-export type Factory = (seats: Seat[], host: Host) => Game;
+/** `bots` are the computer players the previous round of this game had. */
+export type Factory = (seats: Seat[], host: Host, bots?: BotSeat[]) => Game;
 
 export const TURN_MS = 30_000;
 export const AWAY_MS = 3_000;

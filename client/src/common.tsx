@@ -48,7 +48,8 @@ export function TurnBar({ room, me, turn, color, children }: { room: RoomInfo; m
   );
 }
 
-export function Result({ result, room, me }: { result: Ranked[]; room: RoomInfo; me: string }) {
+/** `names` covers players the room does not list, such as computer players. */
+export function Result({ result, room, me, names }: { result: Ranked[]; room: RoomInfo; me: string; names?: Record<string, string> }) {
   const isHost = room.host === me;
   return (
     <div className="result">
@@ -57,7 +58,7 @@ export function Result({ result, room, me }: { result: Ranked[]; room: RoomInfo;
         {result.map((r, i) => (
           <li key={r.id} className={r.id === me ? "me" : ""}>
             <span className="place">{i + 1}</span>
-            <span className="who">{nameOf(room, r.id)}</span>
+            <span className="who">{names?.[r.id] ?? nameOf(room, r.id)}</span>
             {r.note && <span className="note">{r.note}</span>}
             <span className="pts">+{r.points}</span>
           </li>

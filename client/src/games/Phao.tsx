@@ -18,6 +18,8 @@ import {
   WORLD_W,
 } from "../../../server/games/phao-maps.ts";
 import type { PhaoPlayerView, PhaoView, ProjectilePath } from "../../../server/games/phao.ts";
+import { GAMES } from "../../../shared/protocol.ts";
+import { BOT_LABEL, BOT_LEVELS } from "../../../server/games/bots.ts";
 import { type GameProps, Result, useSecondsLeft } from "../common.tsx";
 import { net } from "../net.ts";
 import { CHAR_ART, FX, MAP_ART } from "./phao-art.ts";
@@ -74,6 +76,13 @@ async function enterLandscapeFullscreen() {
   }
 }
 
+const PHAO_MAX_PLAYERS = GAMES.find((g) => g.id === "phao")!.max;
+const shownName = (p: PhaoPlayerView) => (p.bot ? `🤖 ${p.name}` : p.name);
+
+function botNames(view: PhaoView): Record<string, string> {
+  return Object.fromEntries(view.players.filter((p) => p.bot).map((p) => [p.id, shownName(p)]));
+}
+
 export function Phao({ view, room, me }: GameProps<PhaoView>) {
   const inBattle = view.phase !== "setup";
   useEffect(() => {
@@ -102,7 +111,9 @@ function PhaoSetup({ view, room, me }: GameProps<PhaoView>) {
   const countA = view.players.filter((p) => p.team === "A").length;
   const countB = view.players.filter((p) => p.team === "B").length;
   const duoBalanced = view.mode !== "duo" || (countA === 2 && countB === 2);
-  const canBegin = isHost && allPicked && duoBalanced;
+  const enough = view.players.length >= 2;
+  const canBegin = isHost && allPicked && duoBalanced && enough;
+  const seatsLeft = view.players.length < PHAO_MAX_PLAYERS;
 
   return (
     <div className="phao-setup">
@@ -219,13 +230,30 @@ function PhaoSetup({ view, room, me }: GameProps<PhaoView>) {
         <h3>Trạng thái phòng</h3>
         <div className="phao-roster">
           {view.players.map((p) => (
-            <div key={p.id} className={`phao-roster-item ${p.charId ? "ready" : ""}`}>
+            <div key={p.id} className={`phao-roster-item ${p.charId ? "ready" : ""} ${p.bot ? "bot" : ""}`}>
               {view.mode === "duo" && p.team && <span className={`phao-team-badge ${p.team}`}>{p.team}</span>}
-              <span>{p.name}</span>
+              <span>{shownName(p)}</span>
               <span className="muted">→ {p.charId ? CHARS[p.charId].name : "Đang chọn…"}</span>
+              {p.bot && isHost && (
+                <button className="phao-bot-x" title="Bỏ máy" onClick={() => net.act({ k: "removeBot", id: p.id })}>
+                  ✕
+                </button>
+              )}
             </div>
           ))}
         </div>
+        {isHost && (
+          <div className="phao-seg phao-add-bot">
+            <span className="muted">Thêm máy:</span>
+            {BOT_LEVELS.map((lv) => (
+              <button key={lv} disabled={!seatsLeft} onClick={() => net.act({ k: "addBot", level: lv })}>
+                🤖 {BOT_LABEL[lv]}
+              </button>
+            ))}
+            {!seatsLeft && <span className="muted">(đủ {PHAO_MAX_PLAYERS} ghế)</span>}
+          </div>
+        )}
+        {isHost && !enough && <p className="muted">Một mình thì thêm máy để vào trận nhé.</p>}
         <div className="row center" style={{ marginTop: 6 }}>
           {isHost ? (
             <button
@@ -964,7 +992,7 @@ function PhaoBattle({ view, room, me }: GameProps<PhaoView>) {
               <span key={pid} className={`phao-order-chip ${pid === view.turn ? "cur" : ""}`}>
                 <img src={CHAR_ART[p.charId].avatar} alt={p.name} />
                 {view.mode === "duo" && p.team && <span className={`phao-team-badge ${p.team}`}>{p.team}</span>}
-                <span>{p.name}</span>
+                <span>{shownName(p)}</span>
                 <small className="muted">D{p.delay}</small>
               </span>
             );
@@ -1000,7 +1028,7 @@ function PhaoBattle({ view, room, me }: GameProps<PhaoView>) {
 
       {view.phase === "over" && view.result && (
         <div className="phao-result-overlay">
-          <Result result={view.result} room={room} me={me} />
+          <Result result={view.result} room={room} me={me} names={botNames(view)} />
         </div>
       )}
 
@@ -1252,7 +1280,7 @@ function drawPlayerPlate(
   ctx.textAlign = "center";
   ctx.lineWidth = 3.5;
   ctx.strokeStyle = "#1f1a2e";
-  const nameText = isDuo && p.team ? `[${p.team}] ${p.name}` : p.name;
+  const nameText = isDuo && p.team ? `[${p.team}] ${shownName(p)}` : shownName(p);
   ctx.strokeText(nameText, x, y - 4);
   ctx.fillStyle = isDuo ? (p.team === "A" ? "#ff8787" : "#74c0fc") : "#fff";
   ctx.fillText(nameText, x, y - 4);
