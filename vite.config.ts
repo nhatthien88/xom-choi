@@ -8,6 +8,6 @@ export default defineConfig({
   server: {
     host: true,
     allowedHosts: true,
-    proxy: { "/ws": { target: "ws://localhost:3000", ws: true } },
+    proxy: { "/ws": { target: "ws://localhost:3000", ws: true }, "/api": "http://localhost:3000" },
   },
 });
