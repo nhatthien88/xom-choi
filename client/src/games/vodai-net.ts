@@ -63,8 +63,8 @@ export class VodaiNet {
 
   onSnap(s: VodaiSnap, now: number) {
     const last = this.snap;
-    if (last && s.t <= last.t) return;
-    const restart = !last || last.ph !== s.ph || s.w.t < last.w.t || (last.ph === "pick" && s.ph === "pick");
+    if (last && s.t === last.t) return;
+    const restart = !last || s.t < last.t || last.ph !== s.ph || s.w.t < last.w.t || (last.ph === "pick" && s.ph === "pick");
     this.snap = s;
     this.snapAt = now;
     // Bỏ các sự kiện server đã báo mà mình đã tự vẽ trước.
