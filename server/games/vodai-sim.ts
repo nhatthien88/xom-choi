@@ -4,8 +4,8 @@
 
 export type CharId = "kiem" | "quyen" | "thuong" | "ninja";
 export const CHAR_IDS: CharId[] = ["kiem", "quyen", "thuong", "ninja"];
-export type StageId = "den" | "truc" | "mai";
-export const STAGE_IDS: StageId[] = ["den", "truc", "mai"];
+export type StageId = "voduong" | "rungtruc" | "benthuyen";
+export const STAGE_IDS: StageId[] = ["voduong", "rungtruc", "benthuyen"];
 
 export const TICK_HZ = 60;
 export const TICK_MS = 1000 / TICK_HZ;

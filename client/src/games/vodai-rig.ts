@@ -99,6 +99,28 @@ const PART_KEY: Record<string, PoseKey> = {
 let artReady = false;
 let artBase = "/vodai/";
 
+export interface StageArt {
+  name: string;
+  size: [number, number];
+  groundY: number;
+  layers: { file: string; parallax: number; front: boolean }[];
+}
+
+export interface FxArt {
+  file?: string;
+  frames?: string[];
+  size: [number, number];
+  anchor: [number, number];
+}
+
+/** Phần art ngoài nhân vật (sàn đấu, hiệu ứng, chân dung), đường dẫn đã kèm thư mục gốc. */
+export const ART: {
+  stages: Record<string, StageArt>;
+  fx: Record<string, FxArt>;
+  charFx: Partial<Record<CharId, { slash?: string; wave?: string }>>;
+  portrait: Partial<Record<CharId, string>>;
+} = { stages: {}, fx: {}, charFx: {}, portrait: {} };
+
 /** Tải manifest art (nếu có) để vẽ bằng ảnh thay cho khối tạm. */
 export function loadArt(base = "/vodai/") {
   if (artReady) return;
@@ -107,10 +129,22 @@ export function loadArt(base = "/vodai/") {
     .then((r) => (r.ok ? r.json() : null))
     .then((m) => {
       if (!m?.characters) return;
+      const url = (f: string) => base + f;
+      for (const [id, st] of Object.entries<any>(m.stages ?? {})) {
+        if (!Array.isArray(st?.layers)) continue;
+        ART.stages[id] = { name: st.name, size: st.size, groundY: st.groundY, layers: st.layers.map((l: any) => ({ ...l, file: url(l.file) })) };
+      }
+      for (const [id, fx] of Object.entries<any>(m.fx ?? {})) {
+        if (!fx?.size) continue;
+        ART.fx[id] = { size: fx.size, anchor: fx.anchor, file: fx.file ? url(fx.file) : undefined, frames: fx.frames?.map(url) };
+        for (const f of [fx.file, ...(fx.frames ?? [])]) if (f) img(url(f), 1.5);
+      }
       for (const c of Object.keys(SKELS) as CharId[]) {
         const mc = m.characters[ART_ID[c]];
         if (!mc?.parts) continue;
         const sk = SKELS[c];
+        if (mc.portrait) ART.portrait[c] = url(mc.portrait);
+        ART.charFx[c] = { slash: mc.fx?.slash ? url(mc.fx.slash) : undefined, wave: mc.fx?.wave ? url(mc.fx.wave) : undefined };
         for (const [id, p] of Object.entries<any>(mc.parts)) {
           if (!p?.file || !Array.isArray(p.size) || !Array.isArray(p.pivot)) continue;
           sk.parts[id] = { parent: p.parent ?? null, attach: p.attach ?? [0, 0], length: p.length, size: p.size, pivot: p.pivot, file: p.file, points: p.points ?? sk.parts[id]?.points };

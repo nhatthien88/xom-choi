@@ -122,7 +122,7 @@ export class VodaiGame implements Game {
   picks: [CharId | null, CharId | null] = [null, null];
   locked: [boolean, boolean] = [false, false];
   slots: [Slot, Slot] = [newSlot(), newSlot()];
-  stage: StageId = "den";
+  stage: StageId = "voduong";
   round = 1;
   wins: [number, number] = [0, 0];
   rounds: RoundInfo[] = [];

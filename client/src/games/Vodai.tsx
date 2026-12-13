@@ -28,8 +28,8 @@ import {
 } from "../../../server/games/vodai-sim.ts";
 import { type GameProps, nameOf, Result } from "../common.tsx";
 import { net } from "../net.ts";
-import { renderDpr } from "./sprite.ts";
-import { ART_SCALE, drawRig, guardPose, loadArt, LOOK, type Pose, POSE_KEYS, solve, strideOf, targetPose, trailSource } from "./vodai-rig.ts";
+import { bgScale, img, renderDpr } from "./sprite.ts";
+import { ART, ART_SCALE, drawRig, guardPose, loadArt, LOOK, type Pose, POSE_KEYS, solve, strideOf, targetPose, trailSource } from "./vodai-rig.ts";
 import { VodaiNet } from "./vodai-net.ts";
 import "./vodai.css";
 
@@ -62,7 +62,7 @@ const KEYS: Record<string, number> = {
   KeyO: B_ULT,
 };
 
-const STAGE_NAME: Record<StageId, string> = { den: "Đền cổ đêm trăng", truc: "Rừng trúc", mai: "Mái ngói hoàng hôn" };
+const STAGE_NAME: Record<StageId, string> = { voduong: "Võ đường hoàng hôn", rungtruc: "Rừng trúc đêm trăng", benthuyen: "Bến thuyền sương mù" };
 const SKILL_KEYS = ["U", "I", "O"];
 
 /** Màu của võ sĩ i (hai người cùng nhân vật thì người thứ hai dùng màu phụ). */
@@ -157,255 +157,70 @@ function newFState(): FState {
   };
 }
 
-// ---------- Sàn đấu ----------
-
-interface StageCache {
-  key: string;
-  far: HTMLCanvasElement;
+/** Vẽ ảnh hiệu ứng trong manifest (khung theo tiến độ `u`), tâm tại (sx, sy). */
+function drawFxArt(g: CanvasRenderingContext2D, id: string, u: number, sx: number, sy: number, size: number, flip = 1, rot = 0): boolean {
+  const a = ART.fx[id];
+  if (!a) return false;
+  const src = a.frames ? a.frames[Math.min(a.frames.length - 1, Math.floor(u * a.frames.length))] : a.file;
+  const im = src ? img(src) : null;
+  if (!im) return false;
+  g.save();
+  g.translate(sx, sy);
+  g.rotate(rot);
+  g.scale(flip * size, size);
+  g.drawImage(im, -a.anchor[0], -a.anchor[1], a.size[0], a.size[1]);
+  g.restore();
+  return true;
 }
+
+// ---------- Sàn đấu ----------
 
 function hash(n: number) {
   const s = Math.sin(n * 127.1) * 43758.5453;
   return s - Math.floor(s);
 }
 
-function drawFar(stage: StageId, W: number, H: number): HTMLCanvasElement {
-  const cv = document.createElement("canvas");
-  cv.width = W;
-  cv.height = H;
-  const g = cv.getContext("2d")!;
-  const sky = g.createLinearGradient(0, 0, 0, H);
-  if (stage === "den") {
-    sky.addColorStop(0, "#05060f");
-    sky.addColorStop(0.55, "#141a33");
-    sky.addColorStop(1, "#2a2140");
-  } else if (stage === "truc") {
-    sky.addColorStop(0, "#081410");
-    sky.addColorStop(0.6, "#173427");
-    sky.addColorStop(1, "#2f4a35");
-  } else {
-    sky.addColorStop(0, "#1b0f2a");
-    sky.addColorStop(0.45, "#6b2a3d");
-    sky.addColorStop(0.8, "#e0784a");
-    sky.addColorStop(1, "#f6b26b");
+/** Vẽ các lớp sàn đấu (art: 1 px = 1 đv, sàn ở `groundY`). `front` = lớp gần đè lên võ sĩ. */
+function drawStage(g: CanvasRenderingContext2D, stage: StageId, camX: number, S: number, W: number, H: number, gy: number, front: boolean, dpr: number) {
+  const st = ART.stages[stage];
+  if (!st) {
+    if (front) return;
+    const sky = g.createLinearGradient(0, 0, 0, gy);
+    sky.addColorStop(0, "#0b0d1a");
+    sky.addColorStop(1, "#2a2440");
+    g.fillStyle = sky;
+    g.fillRect(0, 0, W, gy);
+    g.fillStyle = "#16141c";
+    g.fillRect(0, gy, W, H - gy);
+    return;
   }
-  g.fillStyle = sky;
-  g.fillRect(0, 0, W, H);
-  // Trăng / mặt trời.
-  const mx = stage === "mai" ? W * 0.5 : W * 0.72;
-  const my = stage === "mai" ? H * 0.62 : H * 0.2;
-  const mr = stage === "mai" ? H * 0.16 : H * 0.075;
-  const halo = g.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 4);
-  halo.addColorStop(0, stage === "mai" ? "rgba(255,210,150,.55)" : stage === "truc" ? "rgba(190,255,210,.25)" : "rgba(200,210,255,.35)");
-  halo.addColorStop(1, "rgba(0,0,0,0)");
-  g.fillStyle = halo;
-  g.fillRect(0, 0, W, H);
-  g.fillStyle = stage === "mai" ? "#ffd9a0" : stage === "truc" ? "#d8f5dc" : "#e8ecff";
-  g.beginPath();
-  g.arc(mx, my, mr, 0, Math.PI * 2);
-  g.fill();
-  if (stage === "den") {
-    for (let i = 0; i < 90; i++) {
-      g.fillStyle = `rgba(255,255,255,${0.2 + hash(i) * 0.6})`;
-      g.fillRect(hash(i + 1) * W, hash(i + 2) * H * 0.55, 1.5, 1.5);
-    }
-  }
-  // Núi xa.
-  const ranges = stage === "mai" ? ["#5a2a45", "#3b1a33"] : stage === "truc" ? ["#1f3b2e", "#142a21"] : ["#1d2340", "#121630"];
-  ranges.forEach((col, r) => {
-    g.fillStyle = col;
-    g.beginPath();
-    g.moveTo(0, H);
-    const base = H * (0.62 + r * 0.08);
-    for (let x = 0; x <= W; x += W / 40) {
-      const h = Math.sin(x / W * 7 + r * 2) * 0.06 + Math.sin(x / W * 17 + r) * 0.025 + hash(Math.floor(x) + r * 99) * 0.01;
-      g.lineTo(x, base - h * H - H * 0.04);
-    }
-    g.lineTo(W, H);
-    g.fill();
-  });
-  return cv;
-}
-
-/** Lớp giữa (cuộn chậm theo camera) và sàn. */
-function drawMid(g: CanvasRenderingContext2D, stage: StageId, camX: number, S: number, W: number, H: number, gy: number, now: number) {
-  const par = 0.55;
-  const sx = (x: number) => W / 2 + (x - camX) * S * par;
-  if (stage === "den") {
-    // Cổng đền và cột đèn lồng.
-    g.fillStyle = "#0b0c16";
-    for (const x of [300, 1300]) {
-      const X = sx(x);
-      const w = 60 * S;
-      const top = gy - 330 * S;
-      g.fillRect(X - 150 * S, top, 26 * S, gy - top);
-      g.fillRect(X + 124 * S, top, 26 * S, gy - top);
-      g.fillRect(X - 200 * S, top - 10 * S, 400 * S, 24 * S);
-      g.beginPath();
-      g.moveTo(X - 230 * S, top - 14 * S);
-      g.quadraticCurveTo(X, top - 50 * S, X + 230 * S, top - 14 * S);
-      g.lineTo(X + 220 * S, top - 30 * S);
-      g.quadraticCurveTo(X, top - 70 * S, X - 220 * S, top - 30 * S);
-      g.fill();
-      g.fillRect(X - 170 * S, top + 50 * S, 340 * S, 14 * S);
-      void w;
-    }
-    for (let i = 0; i < 6; i++) {
-      const X = sx(150 + i * 260);
-      const sw = Math.sin(now / 900 + i) * 4 * S;
-      const Y = gy - 250 * S;
-      g.strokeStyle = "#0b0c16";
-      g.lineWidth = 2 * S;
-      g.beginPath();
-      g.moveTo(X, Y - 60 * S);
-      g.lineTo(X + sw, Y);
-      g.stroke();
-      const gl = g.createRadialGradient(X + sw, Y + 16 * S, 2, X + sw, Y + 16 * S, 70 * S);
-      gl.addColorStop(0, "rgba(255,90,60,.45)");
-      gl.addColorStop(1, "rgba(255,90,60,0)");
-      g.fillStyle = gl;
-      g.fillRect(X + sw - 70 * S, Y - 54 * S, 140 * S, 140 * S);
-      g.fillStyle = "#ff5a3c";
-      g.beginPath();
-      g.ellipse(X + sw, Y + 16 * S, 13 * S, 18 * S, 0, 0, Math.PI * 2);
-      g.fill();
-    }
-  } else if (stage === "truc") {
-    for (let i = 0; i < 46; i++) {
-      const X = sx(-200 + i * 45 + hash(i) * 30);
-      const w = (6 + hash(i + 7) * 7) * S;
-      const sway = Math.sin(now / 1400 + i) * 6 * S;
-      g.strokeStyle = i % 3 ? "#0f2219" : "#16301f";
-      g.lineWidth = w;
-      g.beginPath();
-      g.moveTo(X, gy);
-      g.quadraticCurveTo(X, gy - 300 * S, X + sway, gy - 700 * S);
-      g.stroke();
-      g.strokeStyle = "rgba(0,0,0,.35)";
-      g.lineWidth = 1.5 * S;
-      for (let k = 1; k < 7; k++) {
-        const yy = gy - k * 90 * S - hash(i * 3 + k) * 20 * S;
-        g.beginPath();
-        g.moveTo(X - w / 2 + sway * (k / 8), yy);
-        g.lineTo(X + w / 2 + sway * (k / 8), yy);
-        g.stroke();
-      }
-    }
-    const mist = g.createLinearGradient(0, gy - 160 * S, 0, gy);
-    mist.addColorStop(0, "rgba(160,220,180,0)");
-    mist.addColorStop(1, "rgba(160,220,180,.18)");
-    g.fillStyle = mist;
-    g.fillRect(0, gy - 160 * S, W, 160 * S);
-  } else {
-    // Mái ngói và cành mai.
-    g.fillStyle = "#24101c";
-    for (const [x, w, h] of [
-      [120, 360, 160],
-      [700, 300, 120],
-      [1250, 420, 190],
-    ] as const) {
-      const X = sx(x);
-      g.beginPath();
-      g.moveTo(X - (w / 2) * S, gy - (h - 40) * S);
-      g.quadraticCurveTo(X, gy - (h + 20) * S, X + (w / 2) * S, gy - (h - 40) * S);
-      g.lineTo(X + (w / 2 - 30) * S, gy - (h - 60) * S);
-      g.lineTo(X + (w / 2 - 30) * S, gy);
-      g.lineTo(X - (w / 2 - 30) * S, gy);
-      g.lineTo(X - (w / 2 - 30) * S, gy - (h - 60) * S);
-      g.fill();
-    }
-    g.strokeStyle = "#1a0b14";
-    g.lineWidth = 7 * S;
-    const bx = sx(1500);
-    g.beginPath();
-    g.moveTo(bx + 200 * S, gy - 520 * S);
-    g.quadraticCurveTo(bx, gy - 470 * S, bx - 260 * S, gy - 520 * S);
-    g.stroke();
-    g.fillStyle = "#ff9fc0";
-    for (let i = 0; i < 14; i++) {
-      g.beginPath();
-      g.arc(bx + 180 * S - i * 32 * S, gy - 505 * S - Math.sin(i) * 14 * S, (4 + hash(i) * 3) * S, 0, Math.PI * 2);
-      g.fill();
-    }
-  }
-  // Sàn.
-  const floor = g.createLinearGradient(0, gy, 0, H);
-  const fc = stage === "den" ? ["#2b2733", "#0d0c12"] : stage === "truc" ? ["#2c3226", "#0e110b"] : ["#4a2a2a", "#140a0c"];
-  floor.addColorStop(0, fc[0]);
-  floor.addColorStop(1, fc[1]);
-  g.fillStyle = floor;
-  g.fillRect(0, gy, W, H - gy);
-  g.strokeStyle = "rgba(255,255,255,.07)";
-  g.lineWidth = 1;
-  for (let x = Math.floor((camX - 900) / 120) * 120; x < camX + 900; x += 120) {
-    const X0 = W / 2 + (x - camX) * S;
-    const X1 = W / 2 + (x - camX) * S * 1.6;
-    g.beginPath();
-    g.moveTo(X0, gy);
-    g.lineTo(X1, H);
-    g.stroke();
-  }
-  for (const yy of [0.25, 0.55]) {
-    g.beginPath();
-    g.moveTo(0, gy + (H - gy) * yy);
-    g.lineTo(W, gy + (H - gy) * yy);
-    g.stroke();
-  }
-  g.fillStyle = "rgba(255,255,255,.12)";
-  g.fillRect(0, gy, W, 2);
-  // Tường biên.
-  for (const x of [WALL_L - 30, WALL_R + 30]) {
-    const X = W / 2 + (x - camX) * S;
-    if (X < -50 || X > W + 50) continue;
-    const gr = g.createLinearGradient(X - 30 * S, 0, X + 30 * S, 0);
-    gr.addColorStop(0, "rgba(0,0,0,0)");
-    gr.addColorStop(0.5, "rgba(0,0,0,.55)");
-    gr.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = gr;
-    g.fillRect(X - 30 * S, 0, 60 * S, H);
+  const [sw, sh] = st.size;
+  void dpr;
+  const scale = bgScale(S);
+  for (const l of st.layers) {
+    if (l.front !== front) continue;
+    const im = img(l.file, scale);
+    if (!im) continue;
+    const p = l.parallax;
+    const pad = p === 1 ? 0 : 0.04;
+    const cx = camX * p + (sw / 2) * (1 - p);
+    const x0 = W / 2 + (-sw * pad - cx) * S;
+    const y0 = gy + (-sh * pad - st.groundY) * S;
+    g.drawImage(im, x0, y0, sw * (1 + 2 * pad) * S, sh * (1 + 2 * pad) * S);
   }
 }
 
 // ---------- Bảng chọn nhân vật ----------
 
-function Portrait({ c, color, pose }: { c: CharId; color: string; pose?: "win" }) {
-  const ref = useRef<HTMLCanvasElement>(null);
+function Portrait({ c }: { c: CharId }) {
+  const [, setN] = useState(0);
   useEffect(() => {
-    const cv = ref.current!;
-    let n = 0;
-    const draw = () => {
-      const dpr = renderDpr();
-      const W = cv.clientWidth * dpr;
-      const H = cv.clientHeight * dpr;
-      if (!W || !H) return;
-      cv.width = W;
-      cv.height = H;
-      const g = cv.getContext("2d")!;
-      g.clearRect(0, 0, W, H);
-      const k = H / 380;
-      const f = { ...fakeFighter(c), s: pose === "win" ? "win" : "idle", t: 60 } as Fighter;
-      const p = targetPose(f, 60, 0, 0);
-      const rig = solve(c, p, 0, true, false);
-      g.save();
-      g.translate(W * 0.46, H * 0.95);
-      g.scale(k, k);
-      g.shadowColor = color;
-      g.shadowBlur = 14 * dpr;
-      drawRig(g, c, rig, color);
-      g.restore();
-    };
-    draw();
-    const id = window.setInterval(() => {
-      draw();
-      if (++n > 8) window.clearInterval(id);
-    }, 400);
+    if (ART.portrait[c]) return;
+    const id = window.setInterval(() => ART.portrait[c] && setN((n) => n + 1), 300);
     return () => window.clearInterval(id);
-  }, [c, color, pose]);
-  return <canvas ref={ref} className="vd-portrait" />;
-}
-
-function fakeFighter(c: CharId): Fighter {
-  return { c, x: 0, y: 0, vx: 0, vy: 0, f: 1, hp: MAX_HP, mp: 0, s: "idle", t: 0, mv: "", hn: 0, hl: 0, con: 0, hs: 0, kd: 0, cr: 0, cmb: 0, jug: 0, cdmg: 0, cd: [0, 0], buf: 0, bt: 0, air: 0, dc: 0, dd: 0, inv: 0, bk: 0, pc: 0, arm: 0, dealt: 0 };
+  }, [c]);
+  const src = ART.portrait[c];
+  return src ? <img className="vd-portrait" src={src} alt={CHARS[c].name} draggable={false} /> : <div className="vd-portrait" />;
 }
 
 function PickScreen({ view, room, me, snapAt }: { view: VodaiView; room: GameProps<VodaiView>["room"]; me: string; snapAt: number }) {
@@ -436,7 +251,7 @@ function PickScreen({ view, room, me, snapAt }: { view: VodaiView; room: GamePro
     const isMe = view.fighters[i] === me;
     if (!c) return <div className="vd-slot-empty">?</div>;
     if (!isMe && !view.locked[i]) return <div className="vd-slot-empty">…</div>;
-    return <Portrait c={c} color={colorOf(null, 0, c)} pose={view.locked[i] ? "win" : undefined} />;
+    return <Portrait c={c} />;
   };
   const focus = mine ?? "kiem";
   const def = CHARS[focus];
@@ -470,7 +285,7 @@ function PickScreen({ view, room, me, snapAt }: { view: VodaiView; room: GamePro
                 onClick={() => net.send({ t: "act", a: { k: "pick", c } })}
                 onDoubleClick={() => net.send({ t: "act", a: { k: "pick", c, lock: true } })}
               >
-                <Portrait c={c} color={LOOK[c].color} />
+                <Portrait c={c} />
                 <b>{CHARS[c].name}</b>
                 <small>{CHARS[c].weapon}</small>
               </button>
@@ -561,7 +376,6 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
     let flash = 0;
     let camX = 800;
     let viewW = 1100;
-    let stageCache: StageCache | null = null;
     let last = performance.now();
     let raf = 0;
     let combo: { n: number; i: number; t0: number } | null = null;
@@ -588,6 +402,8 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
             fx.push({ k: "spark", x: e.x, y: e.y, t0: now, life: big ? 380 : 260, c: col, s: big ? 1.6 : 1, a: hash(now) * 6 });
             fx.push({ k: "ring", x: e.x, y: e.y, t0: now, life: 300, c: "#fff", s: big ? 1.4 : 0.8 });
             if (e.fx === "ult" || big) fx.push({ k: "burst", x: e.x, y: e.y, t0: now, life: 420, c: col, s: 1.3 });
+            const att = vnet.pred?.f[e.a];
+            if (att && (big || e.fx)) fx.push({ k: "slash", x: e.x - att.f * 30, y: e.y, t0: now, life: 260, c: col, s: big ? 0.75 : 0.55, txt: att.c, f: att.f, a: (hash(now) - 0.5) * 1.2 });
             fx.push({ k: "text", x: e.x, y: e.y + 40, t0: now, life: 800, c: "#fff", s: big ? 1.3 : 1, txt: `${e.p}`, vy: 1 });
             if ((e.c ?? 0) >= 2) combo = { n: e.c ?? 0, i: e.a, t0: now };
             break;
@@ -833,7 +649,15 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
       const color = colorOf(w, p.o, w.f[p.o].c);
       g.save();
       g.globalCompositeOperation = "lighter";
-      if (p.k === "dragon") {
+      const wave = p.k === "dragon" ? ART.charFx[w.f[p.o].c]?.wave : undefined;
+      const wim = wave ? img(wave) : null;
+      if (wim) {
+        const dir = Math.sign(p.vx) || 1;
+        const k = (p.w / 200) * S;
+        g.translate(sx, sy);
+        g.scale(dir * k * (1 + Math.sin(now / 50) * 0.04), k);
+        g.drawImage(wim, -170, -100, 280, 200);
+      } else if (p.k === "dragon") {
         const dir = Math.sign(p.vx) || 1;
         const len = 260 * S;
         g.lineCap = "round";
@@ -896,6 +720,9 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
         g.globalAlpha = 1 - u;
         switch (e.k) {
           case "spark": {
+            g.globalAlpha = u < 0.6 ? 1 : (1 - u) / 0.4;
+            drawFxArt(g, "hitspark", u, sx, sy, 0.75 * S * e.s * (0.8 + u * 0.4), 1, e.a ?? 0);
+            g.globalAlpha = 1 - u;
             g.strokeStyle = e.c;
             g.lineCap = "round";
             for (let k = 0; k < 10; k++) {
@@ -932,6 +759,7 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
             break;
           }
           case "shock": {
+            if (drawFxArt(g, "block", u, sx, sy, 0.6 * S * (0.9 + u * 0.3), e.f ?? 1)) break;
             g.strokeStyle = e.c;
             g.lineWidth = 3 * S;
             g.beginPath();
@@ -940,6 +768,8 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
             break;
           }
           case "dust":
+            if (drawFxArt(g, "dust", u, sx, sy, 0.7 * S * e.s * (0.7 + u * 0.6))) break;
+          // falls through
           case "smoke": {
             g.fillStyle = e.k === "smoke" ? e.c : "rgba(180,180,190,.6)";
             g.globalAlpha = (1 - u) * (e.k === "smoke" ? 0.55 : 0.5);
@@ -964,8 +794,20 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
             g.fillText(e.txt ?? "", sx, yy);
             break;
           }
+          case "slash": {
+            const src = ART.charFx[e.txt as CharId]?.slash;
+            const im = src ? img(src) : null;
+            if (!im) break;
+            g.globalAlpha = u < 0.5 ? 1 : (1 - u) * 2;
+            g.translate(sx, sy);
+            g.scale(e.f ?? 1, 1);
+            g.rotate((e.a ?? 0) + u * 0.5);
+            const k = S * e.s * (0.85 + u * 0.3);
+            g.scale(k, k);
+            g.drawImage(im, -180, -180, 360, 360);
+            break;
+          }
           case "petal":
-          case "slash":
             break;
         }
         g.restore();
@@ -976,11 +818,11 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
       if (!ambient.length) {
         for (let i = 0; i < 36; i++) ambient.push({ k: "petal", x: hash(i) * W, y: hash(i + 9) * H, t0: 0, life: 0, c: "", s: 0.5 + hash(i + 3), vx: 0, vy: 0 });
       }
-      const col = stage === "den" ? "rgba(255,140,90," : stage === "truc" ? "rgba(190,255,150," : "rgba(255,170,200,";
+      const col = stage === "voduong" ? "rgba(255,170,110," : stage === "rungtruc" ? "rgba(190,255,150," : "rgba(220,230,255,";
       g.save();
       for (const p of ambient) {
-        p.x += (stage === "mai" ? -0.06 : 0.015) * dt * p.s * (W / 1000);
-        p.y += (stage === "den" ? -0.02 : 0.03) * dt * p.s * (W / 1000);
+        p.x += (stage === "voduong" ? -0.05 : 0.015) * dt * p.s * (W / 1000);
+        p.y += (stage === "benthuyen" ? -0.01 : 0.03) * dt * p.s * (W / 1000);
         if (p.x < -10) p.x = W + 10;
         if (p.x > W + 10) p.x = -10;
         if (p.y > H + 10) p.y = -10;
@@ -988,7 +830,7 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
         const tw = 0.4 + 0.4 * Math.sin(now / 400 + p.s * 10);
         g.fillStyle = col + tw.toFixed(2) + ")";
         g.beginPath();
-        if (stage === "mai") g.ellipse(p.x, p.y, 4 * p.s * (W / 1000), 2.2 * p.s * (W / 1000), now / 500 + p.s, 0, Math.PI * 2);
+        if (stage === "voduong") g.ellipse(p.x, p.y, 4 * p.s * (W / 1000), 2.2 * p.s * (W / 1000), now / 500 + p.s, 0, Math.PI * 2);
         else g.arc(p.x, p.y, 2 * p.s * (W / 1000), 0, Math.PI * 2);
         g.fill();
       }
@@ -1052,7 +894,7 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
         def.skills.forEach((s, k) => {
           const mv = def.moves[s];
           const sz = 26 * u;
-          const gx = i ? x0 + barW - (k + 1) * (sz + 6 * u) : x0 + k * (sz + 6 * u);
+          const gx = i ? x0 + barW - (3 - k) * (sz + 6 * u) + 6 * u : x0 + k * (sz + 6 * u);
           const gy2 = mpY + 14 * u;
           const cd = k < 2 ? f.cd[k] : 0;
           const ready = f.mp >= (mv.cost ?? 0) && cd <= 0;
@@ -1132,6 +974,10 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
         g.globalAlpha = al;
         g.translate(W / 2, H * 0.44);
         g.scale(pop, pop);
+        if (b.txt === "K.O." && drawFxArt(g, "ko", 0, 0, 0, 0.9 * u * (W / 1000 / u))) {
+          g.restore();
+          continue;
+        }
         g.textAlign = "center";
         g.font = `italic 900 ${Math.round((b.big ? 84 : 46) * u)}px system-ui, sans-serif`;
         g.lineWidth = 8 * u;
@@ -1201,13 +1047,9 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
       const shx = (Math.random() - 0.5) * shake * S;
       const shy = (Math.random() - 0.5) * shake * S;
       g.setTransform(1, 0, 0, 1, 0, 0);
-      const sk = `${v.stage}:${W}:${H}`;
-      if (stageCache?.key !== sk) stageCache = { key: sk, far: drawFar(v.stage, W, H) };
-      g.drawImage(stageCache.far, -((camX - 800) * S * 0.12) - W * 0.06, 0, W * 1.12, H);
       g.save();
       g.translate(shx, shy);
-      drawMid(g, v.stage, camX, S, W, H, gy, now);
-      drawAmbient(v.stage, now, W, H, dt);
+      drawStage(g, v.stage, camX, S, W, H, gy, false, dpr);
       // Tối màn khi tung tuyệt chiêu.
       if (w.sf > 0) {
         g.fillStyle = `rgba(0,0,0,${Math.min(0.55, w.sf / 28)})`;
@@ -1235,6 +1077,8 @@ export function Vodai({ view, room, me }: GameProps<VodaiView>) {
       for (const i of order) drawFighter(i, w.f[i], pos[i].x, pos[i].y, a, now, S, W, gy, dt);
       for (const p of w.pr) drawProj(p, now, S, W, gy);
       drawFx(now, S, W, gy);
+      drawStage(g, v.stage, camX, S, W, H, gy, true, dpr);
+      drawAmbient(v.stage, now, W, H, dt);
       g.restore();
       if (flash > 0) {
         g.fillStyle = `rgba(255,255,255,${flash})`;
