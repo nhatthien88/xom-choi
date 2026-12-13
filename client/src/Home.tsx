@@ -21,10 +21,14 @@ const GAME_GROUPS: Partial<Record<GameId, Group[]>> = {
   vechung: ["Chữ & vẽ"],
   masoi: ["Tiệc"],
   nuoithu: ["Tiệc"],
+  gian: ["Tiệc"],
+  xidach: ["Bài", "Tiệc"],
+  vodai: ["Hành động"],
 };
 const TINT: Partial<Record<GameId, string>> = {
   draw: "#ffd6e8", tienlen: "#d6f5ef", cangua: "#ffe9a8", typhu: "#e0f2d0", masoi: "#d9d2ff", baucua: "#ffd9c2",
   noitu: "#cfe4ff", phao: "#ffd6cc", bom: "#ffd8a8", bong: "#c3fae8", sansap: "#d0ebff",
+  gian: "#e3dcff", xidach: "#c8f0d8", vodai: "#ffd8b0",
 };
 const POLL_MS = 5000;
 
@@ -174,7 +178,7 @@ export function Home({ busy }: { busy: boolean }) {
                 <div className="body">
                   <h3>{g.name}</h3>
                   <div className="meta">
-                    <span className="count">{g.min}–{g.max} người</span>
+                    <span className="count">{g.minHumans ?? g.min}–{g.max} người{g.minHumans != null && g.minHumans < g.min ? " (có máy)" : ""}</span>
                     {waiting > 0 && <span className="waiting">{waiting} người đang chờ</span>}
                   </div>
                   <p>{g.desc}</p>
@@ -304,6 +308,38 @@ const SCENES: Partial<Record<GameId, React.ReactNode>> = {
           ))}
         </g>
       ))}
+    </g>
+  ),
+  gian: (
+    <g {...S}>
+      <path d="M50 40c0-18 60-18 60 0z" fill="#3b3355" />
+      <rect x="36" y="38" width="88" height="8" rx="4" fill="#3b3355" />
+      <path d="M56 50c0 18 48 18 48 0z" fill="#ffd9b8" />
+      <rect x="58" y="50" width="18" height="9" rx="4" fill="#1f1a2e" />
+      <rect x="84" y="50" width="18" height="9" rx="4" fill="#1f1a2e" />
+      <path d="M76 54h8" />
+      <path d="M118 66l14-14m-4 18a10 10 0 1 1 0.1 0" fill="#fff" />
+    </g>
+  ),
+  xidach: (
+    <g {...S}>
+      <rect x="44" y="18" width="38" height="54" rx="5" fill="#fff" transform="rotate(-12 63 45)" />
+      <rect x="78" y="18" width="38" height="54" rx="5" fill="#fff" transform="rotate(10 97 45)" />
+      <text x="56" y="44" fontSize="18" fontWeight="800" fill="#1f1a2e" stroke="none" transform="rotate(-12 63 45)">A</text>
+      <path d="M97 36l7 8-7 8-7-8z" fill="#ff5a4e" transform="rotate(10 97 45)" />
+      <circle cx="132" cy="70" r="9" fill="#ffc93c" />
+      <circle cx="28" cy="70" r="9" fill="#17b6a7" />
+    </g>
+  ),
+  vodai: (
+    <g {...S}>
+      <rect x="10" y="70" width="140" height="8" fill="#8a5a3c" />
+      <path d="M48 70l6-20 8 20M54 50v-18l-14 8M54 34l14-6" fill="none" />
+      <circle cx="54" cy="24" r="6" fill="#1f1a2e" />
+      <path d="M112 70l-4-20-8 20M108 50v-18l16 4M108 34l-10 8" fill="none" />
+      <circle cx="108" cy="24" r="6" fill="#1f1a2e" />
+      <path d="M68 28l30 8" stroke="#ff5a4e" />
+      <path d="M82 20l4 8 8-2-6 6 4 8-8-5-6 5 2-8-7-4 8-1z" fill="#ffc93c" />
     </g>
   ),
 };
