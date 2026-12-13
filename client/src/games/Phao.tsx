@@ -110,7 +110,9 @@ function PhaoSetup({ view, room, me }: GameProps<PhaoView>) {
   const allPicked = view.players.every((p) => p.charId !== null);
   const countA = view.players.filter((p) => p.team === "A").length;
   const countB = view.players.filter((p) => p.team === "B").length;
-  const duoBalanced = view.mode !== "duo" || (countA === 2 && countB === 2);
+  // Bots are moved between teams on start, so only people need to fit 2 per side.
+  const humansOn = (t: "A" | "B") => view.players.filter((p) => !p.bot && p.team === t).length;
+  const duoBalanced = view.mode !== "duo" || (humansOn("A") <= 2 && humansOn("B") <= 2);
   const enough = view.players.length >= 2;
   const canBegin = isHost && allPicked && duoBalanced && enough;
   const seatsLeft = view.players.length < PHAO_MAX_PLAYERS;
