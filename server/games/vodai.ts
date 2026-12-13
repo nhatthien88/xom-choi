@@ -427,6 +427,11 @@ export class VodaiGame implements Game {
     const stay = this.fighters[win];
     const lose = this.fighters[win ? 0 : 1];
     const next = this.queue.find((id) => this.host.online(id));
+    // Không còn ai để đấu thì chờ, tránh thắng xử thua liên tục người đã rời.
+    if (!next && !this.host.online(lose)) {
+      this.phaseEnd = this.now + 1000;
+      return;
+    }
     if (next) {
       this.queue = [...this.queue.filter((id) => id !== next), lose];
       // Người thắng giữ phía của mình trên sàn.
