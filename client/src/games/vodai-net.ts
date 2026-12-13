@@ -164,7 +164,7 @@ export class VodaiNet {
       mine = { h: this.held | this.latch, p: this.latch };
       this.send({ k: "in", h: mine.h, p: mine.p, seq: this.seq });
       this.seqStart.set(this.seq, this.lt);
-      this.sentH = this.held;
+      this.sentH = mine.h;
       this.latch = 0;
       this.lastSend = now;
     }
