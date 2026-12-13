@@ -207,6 +207,34 @@ describe("gián điệp in a room", () => {
     expect(a.errors.at(-1)).toMatch(/một lần/);
   });
 
+  it("caps how much failed accusations can stretch the clock", () => {
+    const { bots } = table(8);
+    vi.advanceTimersByTime(bots[0].view.left - 1_000);
+    let elapsed = 0;
+    for (const [i, b] of bots.entries()) {
+      b.act({ k: "accuse", id: bots[(i + 1) % bots.length].id });
+      expect(bots[0].view.phase).toBe("accuse");
+      vi.advanceTimersByTime(ACCUSE_MS);
+      elapsed += ACCUSE_MS;
+      expect(bots[0].view.phase).toBe("play");
+      expect(bots[0].view.left).toBeLessThanOrEqual(5_000);
+    }
+    vi.advanceTimersByTime(5_000);
+    elapsed += 5_000;
+    expect(bots[0].view.phase).toBe("final");
+    expect(elapsed).toBeLessThanOrEqual(8 * (5_000 + ACCUSE_MS));
+  });
+
+  it("rejects ballots that are not true or false", () => {
+    const { bots, town } = table(5);
+    const [a, b, c] = town();
+    a.act({ k: "accuse", id: b.id });
+    c.act({ k: "vote", yes: "yes" });
+    expect(c.errors.at(-1)).toMatch(/Phiếu không hợp lệ/);
+    expect(bots[0].view.vote!.no).not.toContain(c.id);
+    expect(bots[0].view.vote!.yes).not.toContain(c.id);
+  });
+
   it("gives the spies the win when the wrong person is revealed", () => {
     const { bots, spies, town } = table(4);
     const [a, b, c] = town();

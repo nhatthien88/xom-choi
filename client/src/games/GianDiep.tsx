@@ -17,6 +17,7 @@ export function GianDiep({ view, room, me }: GameProps<GianView>) {
   const [hidden, setHidden] = useState(false);
   const [mode, setMode] = useState<"ask" | "accuse">("ask");
   const [guessing, setGuessing] = useState(false);
+  const [pending, setPending] = useState<number | null>(null);
   const [showPlaces, setShowPlaces] = useState(false);
   const seated = view.order.includes(me);
   const isHost = room.host === me;
@@ -24,6 +25,7 @@ export function GianDiep({ view, room, me }: GameProps<GianView>) {
   const who = (id: string) => (id === me ? "Bạn" : nameOf(room, id));
   const colorOf = (id: string) => COLORS[Math.max(0, room.players.findIndex((p) => p.id === id)) % COLORS.length];
   const spy = view.me?.spy === true;
+  const closeGuess = () => (setGuessing(false), setPending(null));
 
   if (view.phase === "setup") {
     const n = view.order.length;
@@ -235,20 +237,27 @@ export function GianDiep({ view, room, me }: GameProps<GianView>) {
         </ul>
       )}
 
+      {view.spies === 2 && <p className="muted center">Có 2 gián điệp, họ không biết nhau. Lật trúng 1 gián điệp hoặc 1 gián điệp đoán sai là cả phe gián điệp thua.</p>}
       <p className="muted center">Gián điệp thắng: +2 (đoán đúng địa điểm: +4). Dân thường thắng: +1, người tố cáo đúng +2.</p>
 
       {guessing && spy && !over && (
-        <div className="gian-sheet" onClick={() => setGuessing(false)}>
+        <div className="gian-sheet" onClick={closeGuess}>
           <div className="gian-sheet-body" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Đoán địa điểm">
             <div className="gian-sheet-head">
               <strong>Đoán địa điểm</strong>
-              <button className="btn small ghost" onClick={() => setGuessing(false)}>Đóng</button>
+              <button className="btn small ghost" onClick={closeGuess}>Đóng</button>
             </div>
             <p className="muted">Chỉ được đoán một lần: đúng thì thắng ngay, sai thì thua.</p>
+            {pending !== null && (
+              <div className="gian-confirm">
+                <button className="btn primary" onClick={() => (net.act({ k: "guess", place: pending }), closeGuess())}>Chắc chắn đoán {view.places[pending]}</button>
+                <button className="btn ghost" onClick={() => setPending(null)}>Thôi</button>
+              </div>
+            )}
             <ul className="gian-places gian-places-pick">
               {view.places.map((p, i) => (
-                <li key={p}>
-                  <button onClick={() => confirm(`Đoán địa điểm là "${p}"?`) && (net.act({ k: "guess", place: i }), setGuessing(false))}>{p}</button>
+                <li key={p} className={pending === i ? "on" : ""}>
+                  <button onClick={() => setPending(i)}>{p}</button>
                 </li>
               ))}
             </ul>

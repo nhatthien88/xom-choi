@@ -78,7 +78,9 @@
 .gian-places li.on { background: var(--yellow); font-weight: 800; }
 .gian-places-pick li { padding: 0; border: none; background: none; }
 .gian-places-pick button { width: 100%; text-align: left; font: inherit; font-size: 14px; padding: 10px; border: 2px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); cursor: pointer; }
-.gian-places-pick button:active { background: var(--yellow); }
+.gian-places-pick button:active, .gian-places-pick li.on button { background: var(--yellow); font-weight: 800; }
+.gian-confirm { position: sticky; top: 0; display: flex; gap: 8px; flex-wrap: wrap; padding: 6px 0; background: var(--bg); }
+.gian-confirm .btn:first-child { flex: 1; }
 
 .gian-sheet { position: fixed; inset: 0; z-index: 50; background: rgba(31, 26, 46, .45); display: flex; align-items: flex-end; justify-content: center; }
 .gian-sheet-body { width: min(560px, 100%); max-height: 85vh; overflow: auto; background: var(--bg); border: 2.5px solid var(--line); border-bottom: none; border-radius: 20px 20px 0 0; padding: 14px; display: grid; gap: 8px; }

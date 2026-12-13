@@ -143,7 +143,7 @@ export const createGian: Factory = (seats, host) => {
     if (passes(v.yes.size, order.length - 1)) return reveal(v.by, v.who);
     host.say(`Không đủ phiếu, ${name(v.who)} thoát nghi ngờ. Tiếp tục thảo luận.`);
     phase = "play";
-    clock.set(Math.max(paused, 15_000), onTime);
+    clock.set(Math.max(paused, 5_000), onTime);
     paused = 0;
   }
 
@@ -273,10 +273,11 @@ export const createGian: Factory = (seats, host) => {
         case "vote": {
           if (phase === "accuse" && vote) {
             if (pid === vote.who) throw new Error("Bạn đang bị tố cáo nên không bỏ phiếu.");
+            if (typeof a.yes !== "boolean") throw new Error("Phiếu không hợp lệ.");
             if (pid === vote.by) return;
             vote.yes.delete(pid);
             vote.no.delete(pid);
-            (a.yes === true ? vote.yes : vote.no).add(pid);
+            (a.yes ? vote.yes : vote.no).add(pid);
             hurry();
           } else if (phase === "final") {
             if (!order.includes(a.id) || a.id === pid) throw new Error("Không chọn người này được.");
