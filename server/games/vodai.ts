@@ -381,6 +381,8 @@ export class VodaiGame implements Game {
     const info: RoundInfo = { win, why, perfect };
     this.rounds.push(info);
     if (win !== -1) this.wins[win]++;
+    // Khóa va chạm để chưởng còn bay không đổi kết quả hiệp đã chốt.
+    this.world.lock = 1;
     if (why === "time" && win !== -1) {
       const f = this.world.f[win];
       f.s = "win";
