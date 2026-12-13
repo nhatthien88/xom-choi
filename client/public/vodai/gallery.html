@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Võ đài — gallery art</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; background: #0b0d12; color: #d8dce6; font: 14px/1.5 system-ui, sans-serif; }
+  header { padding: 18px 24px; border-bottom: 1px solid #222632; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: .5px; }
+  h2 { margin: 28px 24px 10px; font-size: 16px; color: #9aa3b8; text-transform: uppercase; letter-spacing: 1px; }
+  label { user-select: none; cursor: pointer; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; padding: 0 24px; }
+  .card { background: #141720; border: 1px solid #232838; border-radius: 10px; padding: 10px; text-align: center; }
+  .card small { display: block; color: #8790a6; margin-top: 4px; }
+  canvas { display: block; }
+  .stage canvas { width: 800px; height: 450px; border-radius: 8px; }
+  .fx img { height: 120px; background: #2a2f3d; border-radius: 6px; }
+  .parts img { height: 70px; margin: 2px; background: #2a2f3d; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Võ đài — art bóng đen</h1>
+  <label><input type="checkbox" id="bones"> Hiện xương / khớp</label>
+  <label><input type="checkbox" id="anim" checked> Thở (idle)</label>
+  <label><input type="checkbox" id="flip"> Quay trái</label>
+</header>
+<h2>Nhân vật — ráp từ manifest.json (dáng thủ)</h2>
+<div class="row" id="chars"></div>
+<h2>Bộ phận tách rời</h2>
+<div class="row" id="parts"></div>
+<h2>Chân dung chọn nhân vật</h2>
+<div class="row" id="portraits"></div>
+<h2>Sàn đấu (lớp xa / giữa / gần)</h2>
+<div class="row" id="stages"></div>
+<h2>Hiệu ứng</h2>
+<div class="row fx" id="fx"></div>
+<script src="gallery.js"></script>
+</body>
+</html>
