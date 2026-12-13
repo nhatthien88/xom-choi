@@ -257,7 +257,9 @@ export const createXiDach: Factory = (seats, host) => {
   }
 
   function revealAll() {
-    for (const i of players()) if (!hands[i].done) pay(i, settle(hands[i].cards, hands[dealer].cards, hands[i].bet));
+    // Collect from the losers first so the dealer can cover as much of the winnings as possible.
+    const owed = players().filter((i) => !hands[i].done).map((i) => ({ i, d: settle(hands[i].cards, hands[dealer].cards, hands[i].bet) }));
+    for (const { i, d } of owed.sort((a, b) => a.d - b.d)) pay(i, d);
     show();
   }
 
