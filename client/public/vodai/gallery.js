@@ -50,7 +50,7 @@
 
   const charCanvases = chars.map(([id, ch]) => {
     const card = document.createElement("div"); card.className = "card";
-    const c = document.createElement("canvas"); c.width = 380; c.height = 380;
+    const c = document.createElement("canvas"); c.width = 440; c.height = 380;
     card.append(c);
     card.insertAdjacentHTML("beforeend", `<b style="color:${ch.color}">${ch.name}</b><small>${id} · ${Object.keys(ch.parts).length} bộ phận · <a href="${ch.preview}" style="color:#8790a6">guard.svg</a></small>`);
     $("chars").append(card);
@@ -82,8 +82,8 @@
     const t = ms / 1000;
     for (const [id, c] of charCanvases) {
       const ctx = c.getContext("2d"); ctx.clearRect(0, 0, c.width, c.height);
-      ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.beginPath(); ctx.ellipse(190, 350, 80, 8, 0, 0, 7); ctx.fill();
-      drawChar(ctx, id, 190, 350, 1, opt.flip, t);
+      ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.beginPath(); ctx.ellipse(opt.flip ? 270 : 170, 350, 80, 8, 0, 0, 7); ctx.fill();
+      drawChar(ctx, id, opt.flip ? 270 : 170, 350, 1, opt.flip, t);
     }
     for (const { c, st, layers, pair } of stageCanvases) {
       const ctx = c.getContext("2d"), cam = Math.sin(t * 0.3) * 40;
