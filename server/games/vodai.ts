@@ -159,12 +159,12 @@ export class VodaiGame implements Game {
     return this.players.find((x) => x.id === id)!;
   }
 
-  view(_pid: string): VodaiView {
+  view(pid: string): VodaiView {
     return {
       phase: this.phase,
       players: this.players.map((p) => ({ id: p.id, name: p.name, online: this.host.online(p.id), wins: p.wins, losses: p.losses, streak: p.streak, best: p.best })),
       fighters: [...this.fighters],
-      picks: [...this.picks],
+      picks: this.picks.map((c, i) => (this.locked[i] || this.fighters[i] === pid ? c : null)) as [CharId | null, CharId | null],
       locked: [...this.locked],
       queue: [...this.queue],
       stage: this.stage,
