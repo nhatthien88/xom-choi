@@ -50,7 +50,7 @@
 
   const charCanvases = chars.map(([id, ch]) => {
     const card = document.createElement("div"); card.className = "card";
-    const c = document.createElement("canvas"); c.width = 300; c.height = 380;
+    const c = document.createElement("canvas"); c.width = 380; c.height = 380;
     card.append(c);
     card.insertAdjacentHTML("beforeend", `<b style="color:${ch.color}">${ch.name}</b><small>${id} · ${Object.keys(ch.parts).length} bộ phận · <a href="${ch.preview}" style="color:#8790a6">guard.svg</a></small>`);
     $("chars").append(card);
@@ -82,12 +82,18 @@
     const t = ms / 1000;
     for (const [id, c] of charCanvases) {
       const ctx = c.getContext("2d"); ctx.clearRect(0, 0, c.width, c.height);
-      ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.beginPath(); ctx.ellipse(150, 350, 80, 8, 0, 0, 7); ctx.fill();
-      drawChar(ctx, id, 150, 350, 1, opt.flip, t);
+      ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.beginPath(); ctx.ellipse(190, 350, 80, 8, 0, 0, 7); ctx.fill();
+      drawChar(ctx, id, 190, 350, 1, opt.flip, t);
     }
     for (const { c, st, layers, pair } of stageCanvases) {
       const ctx = c.getContext("2d"), cam = Math.sin(t * 0.3) * 40;
-      st.layers.forEach((l, i) => { if (!l.front) ctx.drawImage(layers[i], -cam * l.parallax + cam, 0); });
+      const W = c.width, H = c.height, pad = 0.03;
+      ctx.clearRect(0, 0, W, H);
+      st.layers.forEach((l, i) => {
+        if (l.front) return;
+        if (l.parallax === 1) ctx.drawImage(layers[i], 0, 0);
+        else ctx.drawImage(layers[i], cam * (1 - l.parallax) - W * pad, -H * pad, W * (1 + 2 * pad), H * (1 + 2 * pad));
+      });
       drawChar(ctx, pair[0], 560, st.groundY, 1.1, false, t);
       drawChar(ctx, pair[1], 1040, st.groundY, 1.1, true, t + 1);
       st.layers.forEach((l, i) => { if (l.front) ctx.drawImage(layers[i], -cam * (l.parallax - 1), 0); });
