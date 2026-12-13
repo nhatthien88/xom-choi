@@ -940,7 +940,12 @@ function applyHit(w: World, src: HitSrc, ev: SimEvent[]) {
     d.bk = 99;
     d.mp = Math.min(MAX_MP, d.mp + 12);
     if (src.proj) src.proj.life = 0;
-    else {
+    else if (a.y > 0) {
+      enter(a, "air");
+      a.kd = 1;
+      a.vy = 0;
+      a.vx = src.dir * -3;
+    } else {
       enter(a, "stun");
       a.hs = PARRY_STUN;
       a.vx = src.dir * -3;
