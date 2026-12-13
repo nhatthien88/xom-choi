@@ -1,4 +1,4 @@
-export type GameId = "draw" | "tienlen" | "cangua" | "gianhdat" | "typhu" | "masoi" | "baucua" | "noitu" | "vechung" | "nuoithu" | "duathu" | "phao" | "bom" | "bong" | "sansap";
+export type GameId = "draw" | "tienlen" | "cangua" | "gianhdat" | "typhu" | "masoi" | "baucua" | "noitu" | "vechung" | "nuoithu" | "duathu" | "phao" | "bom" | "bong" | "sansap" | "gian";
 
 export interface GameInfo {
   id: GameId;
@@ -26,6 +26,7 @@ export const GAMES: GameInfo[] = [
   { id: "bom", name: "Chuyền bom", min: 2, max: 5, desc: "Cầm bom thì chạy đuổi chạm người khác để chuyền đi. Ngòi hết thì nổ, càng về cuối bom càng nhanh nổ. Ai sống sót cuối cùng thì thắng." },
   { id: "bong", name: "Bóng đá mini", min: 2, max: 6, desc: "Bóng đá thời gian thực 1v1, 2v2, 3v3: chạy, dắt bóng, giữ nút để sút mạnh. Hết giờ hòa thì đá bàn thắng vàng." },
   { id: "sansap", name: "Sàn sập", min: 2, max: 8, desc: "4–5 tầng sàn lục giác, chạm chân vào ô nào ô đó sáng trắng rồi sập. Nhảy lò cò để tiết kiệm sàn, rơi khỏi tầng cuối là thua. Ai trụ lại cuối cùng thì thắng vòng." },
+  { id: "gian", name: "Gián điệp", min: 3, max: 8, desc: "Ai cũng biết mình đang ở đâu, trừ gián điệp. Hỏi qua hỏi lại để lật mặt kẻ giả danh, còn gián điệp thì nghe ngóng để đoán ra địa điểm." },
 ];
 
 export const VISIBLE_GAMES = GAMES.filter((g) => !g.hidden);
